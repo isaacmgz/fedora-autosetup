@@ -3,9 +3,9 @@
 # scripts/system/03-devtools.sh — Developer CLI tools and build environment
 # =============================================================================
 #
-# PACKAGE ANALYSIS & DECISIONS (Fedora 44):
+# PACKAGE ANALYSIS & DECISIONS (Fedora 45):
 #
-# VALID FEDORA RPM PACKAGES (all confirmed in Fedora 44 repos):
+# VALID FEDORA RPM PACKAGES (Fedora repos; checked for F44, re-check on F45):
 #   git, gcc, gcc-c++, make, cmake, ninja-build, python3, python3-pip
 #   neovim, vim-enhanced, ripgrep, fzf, htop, jq, unzip, curl, gettext
 #   glibc-gconv-extra, tree, bat
@@ -118,7 +118,7 @@ dnf_install \
   gnupg2
 
 # =============================================================================
-# 4. Modern CLI replacements (all confirmed in Fedora 44)
+# 4. Modern CLI replacements (Fedora repos)
 # =============================================================================
 log_step "Installing modern CLI tools"
 
@@ -178,7 +178,7 @@ dnf_install \
 # python3-thefuck was dropped from Fedora after F38.
 # pipx installs into an isolated venv and adds the binary to PATH.
 #
-# KNOWN BREAKAGE — Python 3.12+ (Fedora 44 ships Python 3.14):
+# KNOWN BREAKAGE — Python 3.12+ (Fedora 45 ships Python 3.15):
 #   thefuck imports `distutils.spawn.find_executable` in unix.py.
 #   distutils was removed from the stdlib in Python 3.12 (PEP 632).
 #   This causes: ModuleNotFoundError: No module named 'distutils'
@@ -187,12 +187,26 @@ dnf_install \
 # WORKAROUND (confirmed in upstream issue tracker, thefuck/thefuck #1534):
 #   Inject `setuptools` (which vendors distutils) and `imp2importlib`
 #   into the pipx venv after installation. Both are required.
+#   setuptools is capped below 82: setuptools 82 removed pkg_resources
+#   (Fedora 45 change "Setuptools 82+"), so we stay on the 80.x/81.x line that
+#   still ships it, in case thefuck or one of its plugins imports it.
+#
+# PYTHON VERSION BUMPS (3.14 → 3.15 on the F44 → F45 upgrade):
+#   pipx venvs point at the interpreter they were created with. After the
+#   system Python changes, every pipx app breaks until it is reinstalled.
+#   We detect that and run `pipx reinstall-all` automatically.
 # -----------------------------------------------------------------------------
 log_step "Installing thefuck via pipx (with Python 3.14 compatibility fix)"
 
 if ! "${DRY_RUN}"; then
   # Ensure pipx path is configured
   python3 -m pipx ensurepath --force 2>/dev/null || true
+
+  # Repair pipx venvs left behind by a Python upgrade (e.g. 3.14 → 3.15)
+  if python3 -m pipx list 2>&1 | grep -qi "invalid interpreter"; then
+    log_warn "pipx apps were built for an older Python — reinstalling them"
+    python3 -m pipx reinstall-all
+  fi
 
   if ! has_cmd thefuck; then
     python3 -m pipx install thefuck
@@ -204,7 +218,7 @@ if ! "${DRY_RUN}"; then
   # Always inject the compatibility shims — idempotent, pipx silently no-ops
   # if the package is already present in the venv.
   log_step "Injecting setuptools and imp2importlib into thefuck venv (Python 3.12+ fix)"
-  python3 -m pipx inject thefuck "setuptools>=80"
+  python3 -m pipx inject thefuck "setuptools>=80,<82"
   python3 -m pipx inject thefuck imp2importlib
 
   # Verify the fix worked — if thefuck still crashes on import, surface it now
@@ -218,7 +232,7 @@ if ! "${DRY_RUN}"; then
   fi
 else
   log_dry "python3 -m pipx install thefuck"
-  log_dry "python3 -m pipx inject thefuck 'setuptools>=80'"
+  log_dry "python3 -m pipx inject thefuck 'setuptools>=80,<82'"
   log_dry "python3 -m pipx inject thefuck imp2importlib"
 fi
 

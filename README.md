@@ -1,6 +1,6 @@
-# Fedora Workstation 44 — Developer Setup
+# Fedora Workstation 45 — Developer Setup
 
-A production-quality, modular bootstrap for a **Fedora 44 / KDE Plasma 6 / Wayland** developer workstation targeting Systems Engineering, DevOps, Cloud, Containers, and Kubernetes workflows.
+A production-quality, modular bootstrap for a **Fedora 45 / KDE Plasma 6 / Wayland** developer workstation targeting Systems Engineering, DevOps, Cloud, Containers, and Kubernetes workflows.
 
 ---
 
@@ -19,16 +19,19 @@ A production-quality, modular bootstrap for a **Fedora 44 / KDE Plasma 6 / Wayla
 11. [Security Considerations](#11-security-considerations)
 12. [Post-Install Verification](#12-post-install-verification)
 13. [Fedora-Specific Caveats](#13-fedora-specific-caveats)
+14. [Upgrading from Fedora 44](#14-upgrading-from-fedora-44)
+15. [VPN Profiles: Backup & Restore](#15-vpn-profiles-backup--restore)
+16. [Unexpected Suspends or Freezes](#16-unexpected-suspends-or-freezes)
 
 ---
 
 ## 1. Analysis: Package Validation
 
-### ✅ Valid Fedora 44 RPM Packages
+### ✅ Valid Fedora RPM Packages
 
-All of the following have been validated for Fedora 44 standard repositories:
+All of the following were validated against the Fedora 44 repositories; they are expected in Fedora 45 too (re-check with `dnf repoquery` if one fails):
 
-| Requested | Fedora 44 Name | Notes |
+| Requested | Fedora Name | Notes |
 |-----------|---------------|-------|
 | `git` | `git` | ✅ |
 | `gcc` | `gcc` | ✅ |
@@ -69,7 +72,9 @@ All of the following have been validated for Fedora 44 standard repositories:
 | `docker-ce` | Not recommended on Fedora | Use **Podman** (rootless, native Fedora) |
 | `docker-compose` | Not recommended | Use **podman-compose** or `podman compose` |
 | `nautilus-dropbox` | GNOME-only, conflicts KDE | Use **Dropbox RPM** + systemd user service |
-| `lotion` | Unmaintained since ~2019 | Use Notion PWA in Brave or Flathub wrapper |
+| `lotion` | Unofficial wrapper, local unsigned RPM | Replaced by the **official Notion Flatpak** |
+| `slirp4netns` | Removed by Podman 6 (Fedora 45) | Replaced by **passt** (pasta), Podman's default rootless network |
+| `NetworkManager-vpnc`, `NetworkManager-fortisslvpn` | Retired in Fedora 45 | Move the profile to **OpenConnect** (Fortinet / AnyConnect protocols) or libreswan |
 
 ### 📦 COPR Requirements
 
@@ -92,7 +97,7 @@ All of the following have been validated for Fedora 44 standard repositories:
 | App | Flatpak ID | Rationale |
 |-----|-----------|-----------|
 | Spotify | `com.spotify.Client` | Most reliable, maintained, Wayland-compatible |
-| Notion (optional) | `notion.id.Notion` | Official Lotion is dead; Flatpak wrapper is the next best |
+| Notion | `com.notion.app.desktop.notion` | **Official** Notion Flatpak, installed per user from `app.linux-packages.notion.com` |
 
 ### 🔧 Binary Installs (No RPM Available)
 
@@ -120,16 +125,22 @@ fedora-workstation-setup/
 │   ├── system/
 │   │   ├── 01-system-update.sh   # dnf upgrade, RPM Fusion, fwupd, reboot prompt
 │   │   ├── 02-repos.sh           # Brave, kubectl, Helm, GitHub CLI, Flathub repos
-│   │   └── 03-devtools.sh        # Build tools, CLI tools, Neovim deps
+│   │   ├── 03-devtools.sh        # Build tools, CLI tools, Neovim deps
+│   │   └── 04-stability.sh       # zram + systemd-oomd (memory pressure), optional zram tuning
 │   ├── containers/
 │   │   └── 01-containers.sh      # Podman, kubectl, Helm, kind, minikube, k9s, stern
 │   ├── virt/
 │   │   └── 01-kvm.sh             # KVM/QEMU/libvirt, nested virt, polkit rules
 │   ├── apps/
 │   │   └── 01-applications.sh    # Brave, Dropbox, Spotify, JetBrains, Notion
+│   ├── network/
+│   │   └── 01-vpn.sh             # NM VPN plugins + restore saved VPN profiles
 │   └── shell/
 │       ├── 01-zsh.sh             # Zsh, Zinit, Starship, Nerd Font, .zshrc
 │       └── 02-neovim.sh          # Neovim config with lazy.nvim, LSP, Telescope
+├── tools/                        # Run directly, outside install.sh
+│   ├── vpn-profiles.sh           # Back up / restore NetworkManager VPN profiles
+│   └── diagnose-suspend.sh       # Read-only report after an unexpected suspend/freeze
 ├── configs/
 │   ├── zsh/                      # Additional zsh config snippets
 │   ├── neovim/                   # Neovim config templates
@@ -151,7 +162,7 @@ fedora-workstation-setup/
 
 ## 3. Prerequisites
 
-- Fedora 44 Workstation installed
+- Fedora 45 Workstation installed (upgrading from 44? see [section 14](#14-upgrading-from-fedora-44))
 - KDE Plasma 6 (optional but recommended)
 - Active internet connection
 - User in `wheel` group (for sudo)
@@ -193,7 +204,8 @@ chmod +x install.sh scripts/**/*.sh
 | `--dry-run` | Print all actions without executing. Safe to run anytime. |
 | `--yes` / `-y` | Auto-confirm all prompts. |
 | `--skip-reboot` | Skip the reboot prompt after system update. |
-| `--only <module>` | Run only the specified module. |
+| `--only <module>` | Run only the specified module (`system`, `repos`, `devtools`, `stability`, `containers`, `virt`, `apps`, `shell`, `neovim`, `work`, `vpn`). |
+| `--vpn-backup FILE` | Restore VPN profiles from a `tools/vpn-profiles.sh` backup (used by the `vpn` module). |
 
 ---
 
@@ -211,6 +223,9 @@ Configures: Brave Nightly, kubectl (pkgs.k8s.io), Helm, GitHub CLI, Flathub.
 ### `devtools` — Developer Tools
 All core build tools, modern CLI replacements, GitHub CLI, SOPS, pre-commit.
 
+### `stability` — Memory pressure
+Makes sure zram swap and systemd-oomd (Fedora defaults) are installed and running, and offers zram-friendly kernel memory settings (`/etc/sysctl.d/99-zram-tuning.conf`, reversible). Does not touch suspend settings — see [section 16](#16-unexpected-suspends-or-freezes).
+
 ### `containers` — Containers & Kubernetes
 Podman stack, rootless config, kubectl, Helm, kind, minikube, k9s, kubectx, stern, kustomize.
 
@@ -218,13 +233,19 @@ Podman stack, rootless config, kubectl, Helm, kind, minikube, k9s, kubectx, ster
 KVM/QEMU/libvirt, nested virtualization, polkit rules, user group config.
 
 ### `apps` — Applications
-Brave Nightly, Dropbox (KDE-compatible), Spotify (Flatpak), JetBrains Toolbox, Notion.
+Brave Nightly, Dropbox (KDE-compatible), Spotify (Flatpak), JetBrains Toolbox (manual), Notion (official Flatpak). Removes Lotion if a previous run installed it.
 
 ### `shell` — Shell Environment
 Zsh + Zinit + Starship, JetBrains Mono Nerd Font, complete `.zshrc` with aliases.
 
 ### `neovim` — Neovim
 Neovim config with lazy.nvim: LSP (Mason), Telescope, Treesitter, Catppuccin, completion.
+
+### `work` — Kaskey work environment
+Corretto 11 (signing key imported first — Fedora 45 enforces RPM signatures), SDKMAN, SBT, AWS tools, WireGuard.
+
+### `vpn` — VPN
+Installs the OpenConnect and OpenVPN NetworkManager/plasma-nm plugins and, if you pass `--vpn-backup FILE` (or answer the prompt), restores the VPN profiles saved with `tools/vpn-profiles.sh`. See [section 15](#15-vpn-profiles-backup--restore).
 
 ---
 
@@ -245,12 +266,17 @@ Flathub Flatpak is the canonical, most reliable method. Reasons:
 - Works on Wayland via XWayland (Spotify doesn't support Wayland natively)
 - Proper audio via Pipewire's PulseAudio compatibility
 
-### Notion / Lotion
+### Notion
 
-**Lotion is dead.** Last commit ~2019, uses outdated Electron 2.x, security vulnerabilities unfixed. Options in order of recommendation:
+Notion now ships an **official Linux app** as a Flatpak. The `apps` module installs it per user with Notion's own command, made non-interactive:
 
-1. **Notion as PWA in Brave** ← Best. Native app experience, always up to date.
-2. **Flathub `notion.id.Notion`** ← Community-maintained wrapper, reasonable.
+```bash
+flatpak --user remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak --user install -y --noninteractive --from https://app.linux-packages.notion.com/notion.flatpakref
+```
+
+- App ID: `com.notion.app.desktop.notion` · updates with `flatpak --user update` or Discover.
+- Lotion (the unofficial wrapper used before) is removed after confirmation. Its local RPM was unsigned, which Fedora 45 no longer installs by default.
 
 ### JetBrains Toolbox
 
@@ -314,7 +340,7 @@ Minikube is installed as an alternative for cases where you need a full VM-based
 
 ### cgroups v2
 
-Fedora 44 uses **cgroups v2 exclusively**. All tools configured here are compatible:
+Fedora 45 uses **cgroups v2 exclusively** (Podman 6 removed cgroups v1 support). All tools configured here are compatible:
 - Podman: full cgroups v2 support since 3.0
 - kind: cgroups v2 supported
 - minikube: cgroups v2 supported with `--driver=kvm2` or `--driver=podman`
@@ -325,7 +351,7 @@ Fedora 44 uses **cgroups v2 exclusively**. All tools configured here are compati
 
 ### KVM on Wayland/KDE
 
-virt-manager on Fedora 44 with KDE Plasma 6:
+virt-manager on Fedora 45 with KDE Plasma 6:
 - GTK3 with Wayland ozone backend — works natively
 - VM display via Spice (high performance) or VNC — both Wayland compatible
 - No XWayland required for the manager itself
@@ -386,7 +412,7 @@ Use case: Running Kubernetes clusters (kubeadm/kind) inside VMs.
 
 ```bash
 # System
-fedora-release --version          # Should show 44
+grep VERSION_ID /etc/os-release    # Should show 45
 uname -r                          # Kernel version
 echo $WAYLAND_DISPLAY             # Should be set in Wayland session
 
@@ -427,6 +453,11 @@ ls -la /dev/kvm                   # Should be accessible
 # Applications
 brave-browser-nightly --version
 flatpak list | grep spotify
+flatpak --user list --app | grep -i notion   # com.notion.app.desktop.notion
+
+# Memory / stability
+swapon --show                     # Should list /dev/zram0
+systemctl is-active systemd-oomd  # active
 nvim --version                    # Should be 0.10+
 
 # Neovim
@@ -444,7 +475,7 @@ echo "test" | wl-copy && wl-paste # Should print "test"
 
 ## 13. Fedora-Specific Caveats
 
-1. **DNF5**: Fedora 44 uses DNF5 as the default package manager. This setup auto-detects `dnf5` vs `dnf`. Most commands are backward-compatible but `dnf5 copr` output format differs slightly.
+1. **DNF5**: Fedora 45 uses DNF5 as the default package manager. This setup auto-detects `dnf5` vs `dnf`. Most commands are backward-compatible but `dnf5 copr` output format differs slightly.
 
 2. **SELinux**: Fedora runs SELinux in enforcing mode. Do **not** disable it. All configured services are compatible with SELinux enforcing. If you encounter AVC denials, use `audit2allow` or file a bug — don't set `SELINUX=permissive`.
 
@@ -452,11 +483,11 @@ echo "test" | wl-copy && wl-paste # Should print "test"
 
 4. **fd binary name**: On Fedora, `fd-find` installs the binary as `fd`. On Debian/Ubuntu it's `fdfind`. Scripts use `fd` directly.
 
-5. **Cgroups v2**: Fedora 44 uses cgroups v2 exclusively. If an old tool requires cgroups v1, do not add `systemd.unified_cgroup_hierarchy=0` to the kernel cmdline — update the tool instead.
+5. **Cgroups v2**: Fedora 45 uses cgroups v2 exclusively. If an old tool requires cgroups v1, do not add `systemd.unified_cgroup_hierarchy=0` to the kernel cmdline — update the tool instead.
 
 6. **KDE Plasma 6**: Uses Wayland-native KWin. XWayland is available for X11 apps. Most apps work natively. GTK3 apps (virt-manager) use the Wayland backend automatically.
 
-7. **Pipewire**: Fedora 44 uses Pipewire for audio (replacing PulseAudio). All installed apps support Pipewire natively or via its PulseAudio compatibility layer.
+7. **Pipewire**: Fedora 45 uses Pipewire for audio (replacing PulseAudio). All installed apps support Pipewire natively or via its PulseAudio compatibility layer.
 
 8. **Flatpak permissions**: Spotify Flatpak has limited filesystem access by design. Use `flatpak override` or Flatseal if you need to expand permissions.
 
@@ -464,9 +495,95 @@ echo "test" | wl-copy && wl-paste # Should print "test"
 
 10. **JetBrains Toolbox + Wayland**: Toolbox itself runs via XWayland. Individual JetBrains IDEs have Wayland support (enable via `_JAVA_AWT_WM_NONREPARENTING=1` in the IDE's `.vmoptions` or use the `--enable-native-access` JVM flag that newer IDEs use automatically).
 
-14. **thefuck on Python 3.12+**: Fedora 44 ships Python 3.14. `thefuck` imports `distutils.spawn`, which was removed from the stdlib in Python 3.12 (PEP 632), causing `ModuleNotFoundError: No module named 'distutils'` on startup. The upstream fix is an open PR not yet released. The workaround — injecting `setuptools` and `imp2importlib` into the pipx venv — is applied automatically by the devtools script. If you installed `thefuck` before this fix was applied, run manually:
+14. **thefuck on Python 3.12+**: Fedora 45 ships Python 3.15. `thefuck` imports `distutils.spawn`, which was removed from the stdlib in Python 3.12 (PEP 632), causing `ModuleNotFoundError: No module named 'distutils'` on startup. The upstream fix is an open PR not yet released. The workaround — injecting `setuptools` and `imp2importlib` into the pipx venv — is applied automatically by the devtools script. If you installed `thefuck` before this fix was applied, run manually:
     ```bash
-    pipx inject thefuck "setuptools>=80"
+    pipx inject thefuck "setuptools>=80,<82"   # setuptools 82 removed pkg_resources
     pipx inject thefuck imp2importlib
     ```
     Track upstream progress at: https://github.com/nvbn/thefuck/pull/1526
+
+15. **RPM signatures are enforced (Fedora 45)**: RPM now refuses packages whose signature can't be verified. Repos with `gpgcheck=1` and an imported key keep working; a downloaded local RPM needs its vendor key imported first (the `work` module does this for Corretto). Don't turn the check off globally.
+
+16. **Podman 6 (Fedora 45)**: slirp4netns, BoltDB and cgroups v1 are gone. Rootless networking uses pasta (`passt` package). If you upgrade in place, see [section 14](#14-upgrading-from-fedora-44) for the BoltDB → SQLite step.
+
+---
+
+## 14. Upgrading from Fedora 44
+
+Two ways to get to 45: a clean install + this repo, or an in-place upgrade. Either way, **back up your VPN profiles first** (section 15).
+
+### Before upgrading (on Fedora 44)
+
+```bash
+# 1. Save VPN profiles (outside this repo; copy the file off the disk if you'll reinstall)
+tools/vpn-profiles.sh list
+tools/vpn-profiles.sh backup ~/vpn-backup --encrypt
+
+# 2. Podman: make sure the container DB is SQLite, not BoltDB (Podman 6 can't read BoltDB)
+podman info --format '{{.Host.DatabaseBackend}}'   # want: sqlite
+#    If it says boltdb: update to the latest Podman 5.x on F44, reboot, check again.
+
+# 3. Fully update 44 and reboot
+sudo dnf upgrade --refresh && sudo reboot
+```
+
+### In-place upgrade
+
+```bash
+sudo dnf system-upgrade download --releasever=45
+sudo dnf offline reboot
+```
+
+### After upgrading (on Fedora 45)
+
+```bash
+pipx reinstall-all                      # Python 3.14 → 3.15 breaks existing pipx venvs
+./install.sh --skip-reboot              # re-apply this setup (idempotent)
+tools/vpn-profiles.sh list              # check the VPN profiles survived
+```
+
+If a VPN profile used **vpnc** or **fortisslvpn**, Fedora 45 removes that plugin during the upgrade. Re-create it as an OpenConnect profile (protocol *Fortinet SSL VPN* for Fortinet gateways, *Cisco AnyConnect* for Cisco).
+
+---
+
+## 15. VPN Profiles: Backup & Restore
+
+`tools/vpn-profiles.sh` keeps NetworkManager VPN connections (OpenConnect, OpenVPN, L2TP, WireGuard...) across reinstalls.
+
+```bash
+tools/vpn-profiles.sh list                              # what's configured + plugins installed
+tools/vpn-profiles.sh backup ~/vpn-backup --encrypt     # → ~/vpn-backup/vpn-backup-HOST-DATE.tar.gz.age
+tools/vpn-profiles.sh restore ~/vpn-backup/vpn-backup-HOST-DATE.tar.gz.age
+
+# or, as part of a fresh install:
+./install.sh --only vpn --vpn-backup ~/vpn-backup/vpn-backup-HOST-DATE.tar.gz.age
+```
+
+What goes in the archive:
+
+- VPN and WireGuard profiles from `/etc/NetworkManager/system-connections/`
+- Certificate/key files those profiles point to (`ca=`, `cert=`, `key=`...)
+- `/etc/wireguard/*.conf`, if present
+- The list of VPN plugin packages, so restore installs the right ones
+
+Security notes:
+
+- The archive can hold secrets (WireGuard private keys, saved passwords, certificate keys). It is written with mode `600`, nothing from it is printed, and the script **refuses to write inside this repository**. `.gitignore` also ignores backup archives.
+- `--encrypt` uses `age -p` (passphrase). Use it before the file leaves the machine.
+- Passwords stored in KWallet are not in the profiles; NetworkManager asks for them on the first connection after restoring.
+- Restore never overwrites an existing, different profile or file without asking.
+
+---
+
+## 16. Unexpected Suspends or Freezes
+
+Running out of RAM does **not** suspend a PC: it makes the desktop freeze (thrashing) or gets apps killed. A real suspend comes from KDE's idle timer, the lid or power button, a low-battery action, or something holding/forcing sleep. A freeze that looks like a suspend can also be a GPU/driver hang.
+
+After it happens, run the read-only report:
+
+```bash
+tools/diagnose-suspend.sh              # if the PC suspended and you woke it up
+tools/diagnose-suspend.sh --previous   # if it froze or you had to force a reboot
+```
+
+It writes `~/suspend-report-DATE.txt` (sleep/lid/power events, KDE power settings, systemd-oomd and kernel OOM kills, kernel errors, how the previous boot ended) and prints a short summary. The `stability` module keeps zram and systemd-oomd on so RAM pressure ends in one app being closed instead of a frozen session.

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Fedora Workstation 44 — Developer Setup Orchestrator
+# Fedora Workstation 45 — Developer Setup Orchestrator
 # =============================================================================
 # Author  : Senior DevOps Engineer
-# Target  : Fedora 44 / KDE Plasma 6 / Wayland
+# Target  : Fedora 45 / KDE Plasma 6 / Wayland
 # Usage   : ./install.sh [--dry-run] [--yes] [--skip-reboot] [--only <module>]
 # =============================================================================
 set -euo pipefail
@@ -29,6 +29,7 @@ DRY_RUN=false
 AUTO_YES=false
 SKIP_REBOOT=false
 ONLY_MODULE=""
+VPN_BACKUP="${VPN_BACKUP:-}"
 
 # ── Log file for this run ─────────────────────────────────────────────────────
 mkdir -p "${LOGS_DIR}"
@@ -50,6 +51,11 @@ parse_args() {
         ONLY_MODULE="${1:-}"
         [[ -z "${ONLY_MODULE}" ]] && die "--only requires a module name"
         ;;
+      --vpn-backup)
+        shift
+        VPN_BACKUP="${1:-}"
+        [[ -z "${VPN_BACKUP}" ]] && die "--vpn-backup requires a file path"
+        ;;
       --help|-h)    usage; exit 0  ;;
       *) die "Unknown argument: $1" ;;
     esac
@@ -66,8 +72,10 @@ OPTIONS:
   --yes             Skip interactive confirmation prompts
   --skip-reboot     Do not prompt for reboot after system update
   --only <module>   Run only a specific module:
-                      system | repos | devtools | containers |
-                      virt   | apps  | shell    | neovim
+                      system | repos | devtools | stability |
+                      containers | virt | apps | shell | neovim |
+                      work | vpn
+  --vpn-backup FILE Restore VPN profiles from a tools/vpn-profiles.sh backup
   --help            Show this help
 
 EXAMPLES:
@@ -75,6 +83,11 @@ EXAMPLES:
   ./install.sh --dry-run            # Preview all actions
   ./install.sh --yes --skip-reboot  # Non-interactive CI-style run
   ./install.sh --only containers    # Run only the containers module
+  ./install.sh --only vpn --vpn-backup ~/vpn-backup/vpn-backup-host-DATE.tar.gz.age
+
+TOOLS (run directly, outside install.sh):
+  tools/vpn-profiles.sh backup ~/vpn-backup --encrypt   # before reinstalling
+  tools/diagnose-suspend.sh                             # after an unexpected suspend
 EOF
 }
 
@@ -85,7 +98,7 @@ run_preflight() {
   log_section "Pre-flight Checks"
 
   check_not_root        # Must be run as normal user (sudo invoked internally)
-  check_fedora_version  # Must be Fedora 44
+  check_fedora_version  # Must be Fedora 45 (TARGET_FEDORA)
   check_kde_plasma      # Warn if KDE not detected
   check_wayland         # Warn if not Wayland
   check_internet        # Abort if offline
@@ -120,7 +133,7 @@ run_module() {
   fi
 
   # Export shared variables for child scripts
-  export DRY_RUN AUTO_YES SKIP_REBOOT SCRIPT_DIR LIB_DIR CONFIGS_DIR LOG_FILE
+  export DRY_RUN AUTO_YES SKIP_REBOOT SCRIPT_DIR LIB_DIR CONFIGS_DIR LOG_FILE VPN_BACKUP
 
   bash "${script}"
   log_success "Module [${name}] completed"
@@ -147,6 +160,9 @@ main() {
   # ── Phase 2: Developer tools (CLI, build tools, editors) ────────────────────
   run_module "devtools"  "${SCRIPTS_DIR}/system/03-devtools.sh"
 
+  # ── Phase 2b: Memory/stability defaults (zram, systemd-oomd) ───────────────
+  run_module "stability" "${SCRIPTS_DIR}/system/04-stability.sh"
+
   # ── Phase 3: Containers & Kubernetes ────────────────────────────────────────
   run_module "containers" "${SCRIPTS_DIR}/containers/01-containers.sh"
 
@@ -164,6 +180,9 @@ main() {
 
   # ── Phase 8: Work environment (Kaskey project) ───────────────────────────────
   run_module "work"      "${SCRIPTS_DIR}/work/01-kaskey.sh"
+
+  # ── Phase 9: VPN plugins + restore of saved VPN profiles ─────────────────────
+  run_module "vpn"       "${SCRIPTS_DIR}/network/01-vpn.sh"
 
   # ── Done ─────────────────────────────────────────────────────────────────────
   print_summary
