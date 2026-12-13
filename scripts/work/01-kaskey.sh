@@ -15,7 +15,7 @@
 #   - WireGuard (in Fedora official repos — no COPR, no DKMS needed)
 #
 # JAVA STRATEGY:
-#   Fedora 44 already ships OpenJDK 25 (installed as system Java).
+#   Fedora (44+) already ships OpenJDK 25 (installed as system Java).
 #   Corretto 11 is installed alongside it, NOT set as system default.
 #   Use `sdk use java 11-amzn` (via SDKMAN) or set JAVA_HOME per-project.
 #   The alternatives system lets you switch system default if needed.
@@ -55,6 +55,12 @@ else
     # Use the /latest/ URL — Amazon always points this to the current LTS release
     curl -fsSL "${CORRETTO_URL}" -o "/tmp/${CORRETTO_RPM}"
 
+    # Fedora 45 enforces RPM signature checks by default: a local RPM whose
+    # signing key is not in the RPM database is refused. Import Amazon's
+    # Corretto key first (documented at docs.aws.amazon.com/corretto).
+    log_step "Importing Amazon Corretto signing key"
+    sudo rpm --import https://yum.corretto.aws/corretto.key
+
     log_step "Installing Corretto 11 JDK"
     # dnf localinstall handles dependencies correctly for local RPM files
     sudo "${DNF_CMD}" install -y "/tmp/${CORRETTO_RPM}"
@@ -66,7 +72,7 @@ else
 fi
 
 # ── Configure alternatives ────────────────────────────────────────────────────
-# Do NOT set Corretto 11 as the system default — Fedora 44 ships OpenJDK 25
+# Do NOT set Corretto 11 as the system default — Fedora ships OpenJDK 25
 # which is the correct modern default. Corretto 11 is available for Kaskey
 # project use via JAVA_HOME or alternatives --config java.
 # We register it in the alternatives system so it's discoverable.

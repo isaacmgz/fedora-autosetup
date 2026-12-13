@@ -33,7 +33,7 @@ log_success "System upgrade complete"
 # Enabling it here (not in repos script) so it's available for the firmware update.
 log_step "Enabling RPM Fusion repositories"
 
-FEDORA_VER="${FEDORA_VERSION:-44}"
+FEDORA_VER="${FEDORA_VERSION:-45}"
 
 RPM_FUSION_FREE="https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-${FEDORA_VER}.noarch.rpm"
 RPM_FUSION_NONFREE="https://mirrors.rpmfusion.org/nonfree/fedora/rpmfusion-nonfree-release-${FEDORA_VER}.noarch.rpm"

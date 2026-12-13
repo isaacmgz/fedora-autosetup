@@ -30,16 +30,16 @@
 #    - Creates systemd user service and desktop integration automatically.
 #    - This is the correct method — do not use unofficial COPRs.
 #
-# 5. LOTION (Notion for Linux):
-#    - Lotion is UNMAINTAINED (last commit ~2019). DO NOT USE.
-#    - It was an unofficial wrapper around Notion's web app.
-#    - Better alternatives in 2024+:
-#      a) notion-app-enhanced (Flatpak via Flathub) — maintained community wrapper
-#      b) Notion web app in Brave — works perfectly, no wrapper needed
-#      c) notionify (COPR) — another wrapper, less popular
-#    RECOMMENDATION: Use Notion as a PWA in Brave Browser (site settings →
-#    "Install as app"). This gives a native-feeling app without maintenance risk.
-#    We install the Flatpak as an optional alternative.
+# 5. NOTION (official desktop app):
+#    - Notion publishes an official, signed Flatpak for Linux at
+#      https://app.linux-packages.notion.com/ (app ID com.notion.app.desktop.notion).
+#    - Installed per user (`flatpak --user`) straight from Notion's .flatpakref,
+#      exactly as Notion documents it. The runtime comes from Flathub, which we
+#      add to the user installation first so the install never stops to ask.
+#    - Replaces Lotion (unofficial wrapper, local unsigned RPM). Fedora 45
+#      enforces RPM signature checks by default, so unsigned local RPMs like
+#      Lotion's no longer install without overriding that protection.
+#    - Updates: `flatpak --user update` or KDE Discover.
 #
 # =============================================================================
 set -euo pipefail
@@ -66,8 +66,8 @@ dnf_install brave-browser-nightly
 # =============================================================================
 # 2. Dropbox (KDE-compatible approach)
 # =============================================================================
-# NOTE: linux.dropbox.com/fedora/44/ does not exist — Dropbox has not published
-# an F44-specific repo. DNF falls back to RPM Fusion nonfree which ships dropbox.
+# NOTE: linux.dropbox.com/fedora/<release>/ does not exist for current Fedora —
+# Dropbox has not published repos past F38. DNF falls back to RPM Fusion nonfree which ships dropbox.
 # We still write the repo file (required for the GPG key import flow) but
 # disable it immediately after install to prevent 404 errors on every future
 # dnf makecache/upgrade call.
@@ -128,7 +128,7 @@ else
   log_skip "Dropbox (already installed)"
   # Ensure the repo is disabled even on re-runs — it produces 404s if enabled
   if [[ -f "${DROPBOX_REPO}" ]] && grep -q "^enabled=1" "${DROPBOX_REPO}" 2>/dev/null; then
-    log_step "Disabling broken Dropbox repo (linux.dropbox.com/fedora/44/ returns 404)"
+    log_step "Disabling broken Dropbox repo (linux.dropbox.com/fedora/<release>/ returns 404)"
     sudo sed -i 's/^enabled=1/enabled=0/' "${DROPBOX_REPO}"
     log_success "Dropbox repo disabled"
   fi
@@ -145,7 +145,7 @@ log_step "Installing Spotify via Flatpak (Flathub)"
 
 # Rationale: Flathub Spotify is the most reliable method:
 #   - Maintained by Spotify and the Flatpak community
-#   - Works on all distros including Fedora 44
+#   - Works on all distros including Fedora 45
 #   - Proper Wayland support (runs via XWayland, Spotify doesn't natively use Wayland)
 #   - Sandboxed (good security posture)
 #   - Avoids RPM Fusion's older Spotify packages
@@ -171,96 +171,51 @@ log_info "Wayland note: enable native Wayland per IDE via:"
 echo "     Help → Edit Custom VM Options → add: -Dawt.toolkit.name=WLToolkit"
 
 # =============================================================================
-# 5. Lotion — Unofficial Notion desktop app for Linux
+# 5. Notion — official desktop app (Flatpak, per user)
 # =============================================================================
-# Source:  https://github.com/puneetsl/lotion
-# Release: v1.5.0 (2025-10-27) — Electron-based, actively maintained.
-#
-# Install method: direct RPM download from GitHub releases.
-# There is no DNF repo and no upstream GPG signing key published.
-# The RPM must be installed with --nogpgcheck for a local file install.
-# Integrity is verified via SHA256 checksum against the published value.
-#
-# Updates are MANUAL: check https://github.com/puneetsl/lotion/releases
-# and re-run this module when a new version is published.
-#
-# Wayland note: Lotion is Electron-based. Electron supports Wayland natively
-# via the --ozone-platform=wayland flag. The desktop entry written below
-# enables this automatically for KDE Plasma 6 / Wayland sessions.
+# Source: https://app.linux-packages.notion.com/
+# Notion's own install command:
+#   flatpak --user install --from https://app.linux-packages.notion.com/notion.flatpakref
+# It may prompt to add the Flathub runtime remote; we add Flathub to the user
+# installation first and pass -y/--noninteractive so the module never blocks.
 # =============================================================================
-log_section "Lotion (Unofficial Notion Desktop App)"
+log_section "Notion (official Flatpak)"
 
-LOTION_VERSION="1.5.0"
-LOTION_RPM="lotion-${LOTION_VERSION}-1.x86_64.rpm"
-LOTION_URL="https://github.com/puneetsl/lotion/releases/download/v${LOTION_VERSION}/${LOTION_RPM}"
-LOTION_SHA256="e18b35803c8da9c22dec523cc17e001abce1f568a51283790d267bbf50ec4720"
-LOTION_TMP="/tmp/${LOTION_RPM}"
+NOTION_FLATPAKREF="https://app.linux-packages.notion.com/notion.flatpakref"
+NOTION_APP_ID="com.notion.app.desktop.notion"
 
-# Check if already installed (rpm -q uses the package name without version)
-if rpm_installed lotion; then
-  INSTALLED_VER="$(rpm -q lotion --qf '%{VERSION}' 2>/dev/null)"
-  if [[ "${INSTALLED_VER}" == "${LOTION_VERSION}" ]]; then
-    log_skip "Lotion ${LOTION_VERSION} (already installed)"
-  else
-    log_warn "Lotion ${INSTALLED_VER} installed, expected ${LOTION_VERSION}"
-    log_warn "To upgrade: re-run this module after updating LOTION_VERSION in the script"
-  fi
+ensure_flathub_user
+
+if flatpak_user_installed "${NOTION_APP_ID}"; then
+  log_skip "Notion (${NOTION_APP_ID}) already installed for ${REAL_USER}"
 else
+  log_step "Installing Notion from ${NOTION_FLATPAKREF}"
   if ! "${DRY_RUN}"; then
-    log_step "Downloading Lotion ${LOTION_VERSION} RPM"
-    curl -fsSL "${LOTION_URL}" -o "${LOTION_TMP}"
-
-    # Verify SHA256 checksum against the value published on the GitHub release page
-    log_step "Verifying SHA256 checksum"
-    ACTUAL_SHA256="$(sha256sum "${LOTION_TMP}" | cut -d' ' -f1)"
-    if [[ "${ACTUAL_SHA256}" != "${LOTION_SHA256}" ]]; then
-      rm -f "${LOTION_TMP}"
-      die "SHA256 mismatch for ${LOTION_RPM}
-  Expected: ${LOTION_SHA256}
-  Got:      ${ACTUAL_SHA256}
-Aborting install. Do not proceed with a corrupted package."
-    fi
-    log_success "Checksum verified"
-
-    # Install the local RPM. --nogpgcheck is required because lotion does not
-    # publish a GPG signing key — SHA256 verification above is the integrity check.
-    log_step "Installing Lotion RPM"
-    sudo "${DNF_CMD}" install -y --nogpgcheck "${LOTION_TMP}"
-    rm -f "${LOTION_TMP}"
-    log_success "Lotion ${LOTION_VERSION} installed"
-
-    # Patch the desktop entry to enable native Wayland via Ozone.
-    # Without this, Electron falls back to XWayland on a Wayland session,
-    # which causes blurry rendering on HiDPI and broken clipboard behaviour.
-    LOTION_DESKTOP="/usr/share/applications/lotion.desktop"
-    if [[ -f "${LOTION_DESKTOP}" ]]; then
-      log_step "Patching Lotion desktop entry for Wayland (Ozone)"
-      # Add --ozone-platform=wayland --enable-features=WaylandWindowDecorations
-      # to the Exec line if not already present
-      if ! grep -q "ozone-platform" "${LOTION_DESKTOP}"; then
-        sudo sed -i \
-          's|^Exec=lotion\b|Exec=lotion --ozone-platform=wayland --enable-features=WaylandWindowDecorations|' \
-          "${LOTION_DESKTOP}"
-        log_success "Wayland Ozone flags added to desktop entry"
-      else
-        log_skip "Wayland flags already present in desktop entry"
-      fi
+    flatpak --user install -y --noninteractive --from "${NOTION_FLATPAKREF}"
+    if flatpak_user_installed "${NOTION_APP_ID}"; then
+      log_success "Notion installed (${NOTION_APP_ID})"
     else
-      log_warn "Desktop entry not found at ${LOTION_DESKTOP} — skipping Wayland patch"
-      log_warn "If Lotion installs its .desktop file elsewhere, add manually:"
-      log_warn "  --ozone-platform=wayland --enable-features=WaylandWindowDecorations"
+      log_warn "Notion install finished but ${NOTION_APP_ID} is not listed."
+      log_warn "Check with: flatpak --user list --app | grep -i notion"
     fi
-
   else
-    log_dry "Would download and verify Lotion ${LOTION_VERSION} RPM from GitHub releases"
-    log_dry "Would install with: sudo ${DNF_CMD} install --nogpgcheck ${LOTION_TMP}"
-    log_dry "Would patch desktop entry for Wayland Ozone"
+    log_dry "flatpak --user install -y --noninteractive --from ${NOTION_FLATPAKREF}"
   fi
 fi
 
-log_warn "Lotion updates are MANUAL — no DNF repo exists."
-log_warn "Check for new releases at: https://github.com/puneetsl/lotion/releases"
-log_warn "To update: change LOTION_VERSION in this script and re-run with --only apps"
+log_info "Notion updates: flatpak --user update (or KDE Discover)."
+
+# ── Remove Lotion if a previous run installed it ──────────────────────────────
+# Lotion was the unofficial wrapper this setup used before. Keeping both apps
+# installed only duplicates Electron processes and memory use.
+if rpm_installed lotion; then
+  log_warn "Lotion (unofficial Notion wrapper) is still installed."
+  if confirm "Remove Lotion now that the official Notion app is installed?" --default-yes; then
+    dnf_remove lotion
+  else
+    log_info "Lotion kept. Remove later with: sudo ${DNF_CMD} remove lotion"
+  fi
+fi
 
 # =============================================================================
 # 6. Additional KDE applications

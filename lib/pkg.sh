@@ -2,7 +2,7 @@
 # =============================================================================
 # lib/pkg.sh — Idempotent package management helpers for Fedora/DNF5
 # =============================================================================
-# Fedora 44 ships DNF5 as the default package manager.
+# Fedora 45 ships DNF5 as the default package manager.
 # DNF5 is faster and has a slightly different CLI in some edge cases,
 # but remains backward-compatible with DNF4 syntax for most operations.
 # =============================================================================
@@ -50,13 +50,37 @@ dnf_install() {
     return 0
   fi
 
-  log_step "Installing: ${to_install[*]}"
+  log_step "Installing: $(IFS=' '; echo "${to_install[*]}")"
   if "${DRY_RUN:-false}"; then
     log_dry "sudo ${DNF_CMD} install ${DNF_FLAGS[*]} ${to_install[*]}"
     return 0
   fi
 
   sudo "${DNF_CMD}" install "${DNF_FLAGS[@]}" "${to_install[@]}"
+}
+
+# ── Check whether a package exists in the enabled repos ──────────────────────
+# Returns 0 if the package can be installed (or is already installed).
+dnf_pkg_available() {
+  rpm_installed "$1" && return 0
+  [[ -n "$("${DNF_CMD}" -q repoquery --available "$1" 2>/dev/null)" ]]
+}
+
+# ── Install packages that may not exist on this release ──────────────────────
+# Usage: dnf_install_optional pkg1 pkg2 ...
+# Packages missing from the repos are skipped with a warning instead of failing
+# the whole module (useful for plugins Fedora sometimes retires between releases).
+dnf_install_optional() {
+  local available=()
+  for pkg in "$@"; do
+    if dnf_pkg_available "${pkg}"; then
+      available+=("${pkg}")
+    else
+      log_warn "Package not available on this Fedora release — skipping: ${pkg}"
+    fi
+  done
+  [[ ${#available[@]} -eq 0 ]] && return 0
+  dnf_install "${available[@]}"
 }
 
 # ── Remove packages ───────────────────────────────────────────────────────────
@@ -73,7 +97,7 @@ dnf_remove() {
 
   [[ ${#to_remove[@]} -eq 0 ]] && return 0
 
-  log_step "Removing: ${to_remove[*]}"
+  log_step "Removing: $(IFS=' '; echo "${to_remove[*]}")"
   if "${DRY_RUN:-false}"; then
     log_dry "sudo ${DNF_CMD} remove ${DNF_FLAGS[*]} ${to_remove[*]}"
     return 0
@@ -167,6 +191,29 @@ ensure_flathub() {
   fi
 
   flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+}
+
+# ── Per-user Flathub remote ──────────────────────────────────────────────────
+# Apps installed with `flatpak --user` resolve their runtimes from the user's
+# own remotes first. Adding Flathub there keeps those installs non-interactive.
+ensure_flathub_user() {
+  if flatpak --user remotes 2>/dev/null | grep -q "^flathub"; then
+    log_skip "Flathub remote for user (already configured)"
+    return 0
+  fi
+
+  log_step "Adding Flathub remote (user installation)"
+  if "${DRY_RUN:-false}"; then
+    log_dry "flatpak --user remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo"
+    return 0
+  fi
+
+  flatpak --user remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+}
+
+# ── Check whether a Flatpak app is installed for the user ────────────────────
+flatpak_user_installed() {
+  flatpak --user list --app --columns=application 2>/dev/null | grep -qx "$1"
 }
 
 # ── Cargo install (idempotent) ────────────────────────────────────────────────

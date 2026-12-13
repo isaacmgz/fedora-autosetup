@@ -76,7 +76,7 @@ print_banner() {
   ██╔══╝  ██╔══╝  ██║  ██║██║   ██║██╔══██╗██╔══██║
   ██║     ███████╗██████╔╝╚██████╔╝██║  ██║██║  ██║
   ╚═╝     ╚══════╝╚═════╝  ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝
-  Workstation 44 · KDE Plasma 6 · Developer Setup
+  Workstation 45 · KDE Plasma 6 · Developer Setup
 BANNER
   echo -e "${CLR_RESET}"
 }
@@ -144,8 +144,10 @@ run_cmd() {
     shift
   fi
 
-  local cmd_str="$*"
-  [[ "${as_root}" == true ]] && cmd_str="sudo $*"
+  # Join with spaces for the log line (scripts run with IFS=$'\n\t')
+  local cmd_str
+  cmd_str="$(IFS=' '; echo "$*")"
+  [[ "${as_root}" == true ]] && cmd_str="sudo ${cmd_str}"
 
   if "${DRY_RUN:-false}"; then
     log_dry "${cmd_str}"

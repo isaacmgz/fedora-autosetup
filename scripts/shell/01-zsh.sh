@@ -74,7 +74,7 @@ dnf_install \
   fzf \
   bat \
   eza
-# NOTE: thefuck has no Fedora 44 RPM. Installed via pipx in 03-devtools.sh.
+# NOTE: thefuck has no Fedora RPM (dropped after F38). Installed via pipx in 03-devtools.sh.
 # NOTE: starship is NOT installed via dnf or atim/starship COPR (see below).
 
 # =============================================================================

@@ -1,0 +1,5 @@
+logs/
+vpn-backup*/
+*.tar.gz
+*.tar.gz.age
+suspend-report-*.txt

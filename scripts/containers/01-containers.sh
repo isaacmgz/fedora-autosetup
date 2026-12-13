@@ -60,11 +60,15 @@ dnf_install \
   buildah \
   skopeo \
   crun \
-  slirp4netns \
+  passt \
   fuse-overlayfs \
   aardvark-dns \
   netavark
 
+# Fedora 45 ships Podman 6, which removes slirp4netns support (and BoltDB and
+# cgroups v1). Rootless networking uses pasta (package: passt), the default
+# since Podman 5. slirp4netns is no longer installed.
+#
 # podman-docker provides:
 #   - /usr/bin/docker symlink → podman
 #   - Docker-compatible socket via podman.socket
@@ -127,7 +131,7 @@ dnf_install kubectl
 # 4. Helm — Kubernetes package manager
 # =============================================================================
 log_step "Installing Helm (from Fedora official repo)"
-# Fedora 44 ships Helm 4 in the standard repos — no external repo needed.
+# Fedora ships Helm 4 in the standard repos (since F44) — no external repo needed.
 # helm3 is also available as a parallel package for backward compatibility.
 # Helm 4 has intentional breaking changes vs Helm 3.
 dnf_install helm
@@ -135,7 +139,7 @@ dnf_install helm
 if ! "${DRY_RUN}" && has_cmd helm; then
   HELM_MAJOR="$(helm version --short 2>/dev/null | grep -oP 'v\K\d+' | head -1)"
   if [[ "${HELM_MAJOR:-0}" -ge 4 ]]; then
-    log_warn "Helm ${HELM_MAJOR} installed (Fedora 44 default). Helm 4 has breaking changes."
+    log_warn "Helm ${HELM_MAJOR} installed (Fedora default). Helm 4 has breaking changes."
     log_warn "If your charts require Helm 3 syntax: sudo dnf install helm3"
   fi
 fi

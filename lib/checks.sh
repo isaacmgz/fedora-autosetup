@@ -26,13 +26,16 @@ check_fedora_version() {
     die "This setup targets Fedora. Detected: ${ID} ${VERSION_ID:-}"
   fi
 
+  # TARGET_FEDORA is the release these scripts are written and checked for.
+  # Older releases are refused; newer ones are allowed after a confirmation.
+  local target="${TARGET_FEDORA:-45}"
   local ver="${VERSION_ID:-0}"
-  if [[ "${ver}" -lt 44 ]]; then
-    die "Fedora 44+ required. Detected: Fedora ${ver}"
+  if [[ "${ver}" -lt "${target}" ]]; then
+    die "Fedora ${target}+ required. Detected: Fedora ${ver}. Upgrade first (see README → Upgrading from Fedora 44)."
   fi
 
-  if [[ "${ver}" -gt 44 ]]; then
-    log_warn "Running on Fedora ${ver} (> 44). Package names may have changed — proceed with caution."
+  if [[ "${ver}" -gt "${target}" ]]; then
+    log_warn "Running on Fedora ${ver} (> ${target}). Package names may have changed — proceed with caution."
     confirm "Continue on Fedora ${ver}?" || die "Aborted by user."
   fi
 

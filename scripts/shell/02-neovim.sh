@@ -91,7 +91,7 @@ if ! "${DRY_RUN}"; then
   NVIM_MINOR="$(echo "${NVIM_VERSION}" | cut -d. -f2)"
 
   if [[ "${NVIM_MAJOR}" -eq 0 && "${NVIM_MINOR}" -lt 10 ]]; then
-    log_warn "Neovim version ${NVIM_VERSION} is older than expected for Fedora 44"
+    log_warn "Neovim version ${NVIM_VERSION} is older than expected for Fedora 45"
     log_warn "Enabling COPR neovim nightly for a more recent version"
     dnf_copr_enable "@neovim/neovim"
     sudo "${DNF_CMD}" upgrade -y neovim

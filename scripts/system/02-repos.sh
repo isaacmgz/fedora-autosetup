@@ -13,7 +13,7 @@ source "${LIB_DIR}/pkg.sh"
 
 log_section "Repository Configuration"
 
-FEDORA_VER="${FEDORA_VERSION:-44}"
+FEDORA_VER="${FEDORA_VERSION:-45}"
 
 # =============================================================================
 # 1. Brave Browser (Nightly)
