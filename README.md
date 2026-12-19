@@ -148,6 +148,7 @@ fedora-workstation-setup/
 ├── configs/
 │   ├── kde/Paramo.colors         # Páramo color scheme for Plasma
 │   ├── konsole/                  # Páramo Konsole color scheme + profile
+│   ├── kitty/                    # Kitty config + Páramo colors
 │   ├── wallpapers/paramo.svg     # Default Páramo wallpaper
 │   ├── zsh/                      # Additional zsh config snippets
 │   ├── neovim/                   # Neovim config templates
@@ -249,7 +250,7 @@ Brave (stable; offers to remove Nightly), Dropbox (KDE-compatible, login start o
 Zsh + Zinit + Starship, JetBrains Mono Nerd Font, complete `.zshrc` with aliases.
 
 ### `theme` — Páramo look
-Breeze + the Páramo color scheme, Papirus-Dark with green folders, Bibata cursor, Inter + JetBrains Mono, Konsole profile, wallpaper, Starship palette and optional RAM/CPU panel widgets. See [section 17](#17-páramo-look-and-a-lighter-desktop).
+Breeze + the Páramo color scheme, Papirus-Dark with green folders, Bibata cursor, Inter + JetBrains Mono, Konsole profile, Kitty (Páramo colors, optionally the default terminal), wallpaper, Starship palette and optional RAM/CPU panel widgets. See [section 17](#17-páramo-look-and-a-lighter-desktop).
 
 ### `neovim` — Neovim
 Neovim config with lazy.nvim: LSP (Mason), Telescope, Treesitter, Catppuccin, completion.
@@ -624,6 +625,14 @@ It is built on Plasma's own Breeze theme plus a color scheme file, without Kvant
 ./install.sh --only theme                                         # apply
 PARAMO_WALLPAPER=~/Pictures/paramo.jpg ./install.sh --only theme  # with your own photo
 ```
+
+### Kitty
+
+The `theme` module installs Kitty from Fedora's repos with `~/.config/kitty/paramo.conf`. A new `kitty.conf` is written only if you don't have one; otherwise one `include paramo.conf` line is added (with a backup). Konsole stays installed.
+
+- Splits: **F5** opens one below, **F6** to the right, **F7** toggles full size.
+- `kitten ssh lab-server`: SSH that brings your terminal setup along.
+- `kitten icat image.png`: images in the terminal. `kitten diff a b`: side-by-side diffs.
 
 Back to stock: System Settings → Colors & Themes → Breeze Dark, or `plasma-apply-colorscheme BreezeDark`.
 

@@ -18,7 +18,8 @@
 #   4. Installs the color scheme, Konsole scheme/profile and wallpaper
 #   5. Applies everything to the running Plasma session
 #   6. Starship prompt colors → Páramo palette
-#   7. Optional: RAM/CPU monitor widgets on the panel
+#   7. Kitty terminal with Páramo colors, optionally the default terminal
+#   8. Optional: RAM/CPU monitor widgets on the panel
 #
 # UNDO: System Settings → Colors & Themes (pick Breeze Dark), or:
 #   plasma-apply-colorscheme BreezeDark
@@ -208,7 +209,40 @@ EOF
 fi
 
 # =============================================================================
-# 7. Optional: RAM and CPU monitors on the panel
+# 7. Kitty terminal in Páramo colors (Konsole stays installed)
+# =============================================================================
+# Kitty is in Fedora's repos, GPU-rendered and light on RAM. Extras: splits and
+# tabs, `kitten ssh` (copies the terminal setup to servers), `kitten icat`
+# (images in the terminal), `kitten diff`.
+log_step "Kitty terminal"
+dnf_install kitty
+
+KITTY_DIR="${REAL_HOME}/.config/kitty"
+if "${DRY_RUN}"; then
+  log_dry "Would install ${THEME_SRC}/kitty/{kitty.conf,paramo.conf} into ${KITTY_DIR}"
+else
+  mkdir -p "${KITTY_DIR}"
+  install -m 644 "${THEME_SRC}/kitty/paramo.conf" "${KITTY_DIR}/paramo.conf"
+  if [[ ! -f "${KITTY_DIR}/kitty.conf" ]]; then
+    install -m 644 "${THEME_SRC}/kitty/kitty.conf" "${KITTY_DIR}/kitty.conf"
+    log_success "Kitty config written (${KITTY_DIR}/kitty.conf)"
+  elif ! grep -q '^include paramo.conf' "${KITTY_DIR}/kitty.conf"; then
+    cp "${KITTY_DIR}/kitty.conf" "${KITTY_DIR}/kitty.conf.bak-$(date +%Y%m%d%H%M%S)"
+    printf '\n# Páramo colors (fedora-autosetup)\ninclude paramo.conf\n' >> "${KITTY_DIR}/kitty.conf"
+    log_success "Páramo colors added to your existing kitty.conf (backup next to it)"
+  else
+    log_skip "Kitty already uses Páramo"
+  fi
+
+  if in_plasma_session && confirm "Make Kitty the default terminal in KDE (Ctrl+Alt+T, Dolphin 'Open Terminal')?" --default-yes; then
+    kwc --file kdeglobals --group General --key TerminalApplication kitty
+    kwc --file kdeglobals --group General --key TerminalService kitty.desktop
+    log_success "Kitty is the default terminal (undo: System Settings → Default Applications)"
+  fi
+fi
+
+# =============================================================================
+# 8. Optional: RAM and CPU monitors on the panel
 # =============================================================================
 PANEL_JS='
 panels().forEach(function (p) {
