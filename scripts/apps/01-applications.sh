@@ -5,7 +5,8 @@
 #
 # APPLICATION ANALYSIS:
 #
-# 1. BRAVE NIGHTLY — Official RPM repo (configured in 02-repos.sh). Best method.
+# 1. BRAVE (stable) — Official RPM repo (configured in 02-repos.sh). Best method.
+#    Replaces Brave Nightly: fewer bugs and memory regressions.
 #
 # 2. DROPBOX:
 #    nautilus-dropbox conflicts with KDE — it installs GNOME file manager extensions.
@@ -54,14 +55,31 @@ REAL_USER="${SUDO_USER:-${USER}}"
 REAL_HOME="$(real_home)"
 
 # =============================================================================
-# 1. Brave Browser Nightly
+# 1. Brave Browser (stable)
 # =============================================================================
-log_step "Installing Brave Browser Nightly"
-# brave-browser-nightly is the correct package name in the nightly repo.
+log_step "Installing Brave Browser"
 # The repo and GPG key are configured in scripts/system/02-repos.sh.
 # Do NOT use the curl-pipe-sh installer — it is not idempotent and adds its
 # own conflicting repo.
-dnf_install brave-browser-nightly
+dnf_install brave-browser
+
+# ── Moving from Nightly ───────────────────────────────────────────────────────
+# Stable keeps its profile in ~/.config/BraveSoftware/Brave-Browser, Nightly in
+# .../Brave-Browser-Nightly, so bookmarks and passwords don't move by themselves:
+# turn on Brave Sync in Nightly first, then join the same sync chain in stable.
+if rpm_installed brave-browser-nightly; then
+  log_warn "Brave Nightly is still installed next to Brave stable."
+  log_info "Bring your data over with Brave Sync before removing it."
+  if confirm "Remove Brave Nightly now? (its profile folder stays on disk)"; then
+    dnf_remove brave-browser-nightly
+    if [[ -f /etc/yum.repos.d/brave-browser-nightly.repo ]]; then
+      sudo sed -i 's/^enabled=1/enabled=0/' /etc/yum.repos.d/brave-browser-nightly.repo
+    fi
+  else
+    log_info "Nightly kept. Remove later with: sudo ${DNF_CMD} remove brave-browser-nightly"
+  fi
+fi
+log_info "Brave: Settings → System → Performance → turn on Memory Saver."
 
 # =============================================================================
 # 2. Dropbox (KDE-compatible approach)
@@ -119,7 +137,12 @@ RestartSec=5
 WantedBy=default.target
 EOF
     sudo -u "${REAL_USER}" systemctl --user daemon-reload
-    sudo -u "${REAL_USER}" systemctl --user enable dropbox.service || true
+    # Dropbox uses a few hundred MB all the time; start it at login only if wanted.
+    if confirm "Start Dropbox automatically at login?"; then
+      sudo -u "${REAL_USER}" systemctl --user enable dropbox.service || true
+    else
+      log_info "Dropbox starts when you open it (enable later: systemctl --user enable dropbox.service)"
+    fi
     log_success "Dropbox installed and systemd user service configured"
   else
     log_dry "Would install Dropbox from RPM Fusion nonfree and configure systemd user service"

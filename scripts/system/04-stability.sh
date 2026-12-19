@@ -4,7 +4,7 @@
 # =============================================================================
 #
 # WHY THIS MODULE EXISTS:
-#   A desktop with Brave Nightly, Electron apps (Notion, Spotify...) and dev
+#   A desktop with Brave, Electron apps (Notion, Spotify...) and dev
 #   tools open can run out of RAM. When that happens Linux either thrashes
 #   (the session freezes and looks "dead") or something gets killed. Fedora's
 #   answer is zram (compressed swap in RAM) + systemd-oomd (kills the worst
