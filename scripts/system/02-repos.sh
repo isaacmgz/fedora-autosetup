@@ -16,42 +16,40 @@ log_section "Repository Configuration"
 FEDORA_VER="${FEDORA_VERSION:-45}"
 
 # =============================================================================
-# 1. Brave Browser (Nightly)
+# 1. Brave Browser (stable)
 # =============================================================================
-# Brave provides an official DNF repository. This is the correct method —
-# not Flatpak, not COPR. We use Nightly as requested.
+# Brave provides an official DNF repository. Stable replaces Nightly: Nightly
+# is a testing channel with more bugs and memory regressions, and on a 16 GB
+# laptop the browser is the biggest RAM user.
 # -----------------------------------------------------------------------------
-log_step "Configuring Brave Nightly repository"
+log_step "Configuring Brave (stable) repository"
 
-BRAVE_REPO="/etc/yum.repos.d/brave-browser-nightly.repo"
-# Nightly/beta use a DIFFERENT signing key from stable (brave-core.asc).
-# Using the wrong key causes GPG verification failures on package install.
-BRAVE_NIGHTLY_KEY="https://brave-browser-rpm-beta.s3.brave.com/brave-core-nightly.asc"
+BRAVE_REPO="/etc/yum.repos.d/brave-browser.repo"
+BRAVE_KEY="https://brave-browser-rpm-release.s3.brave.com/brave-core.asc"
 
 if [[ ! -f "${BRAVE_REPO}" ]]; then
   if ! "${DRY_RUN}"; then
-    # Import the correct nightly signing key
-    sudo rpm --import "${BRAVE_NIGHTLY_KEY}"
+    sudo rpm --import "${BRAVE_KEY}"
 
     # repo_gpgcheck=0 is required: Brave does not GPG-sign the repomd.xml metadata,
     # only individual packages. DNF5 rejects unsigned metadata by default.
     sudo tee "${BRAVE_REPO}" > /dev/null <<EOF
-[brave-browser-nightly]
-name=Brave Browser Nightly
-baseurl=https://brave-browser-rpm-nightly.s3.brave.com/x86_64/
+[brave-browser]
+name=Brave Browser
+baseurl=https://brave-browser-rpm-release.s3.brave.com/x86_64/
 enabled=1
 autorefresh=1
 type=rpm
 gpgcheck=1
 repo_gpgcheck=0
-gpgkey=${BRAVE_NIGHTLY_KEY}
+gpgkey=${BRAVE_KEY}
 EOF
-    log_success "Brave Nightly repo configured"
+    log_success "Brave repo configured"
   else
-    log_dry "Would configure Brave Nightly repo at ${BRAVE_REPO}"
+    log_dry "Would configure Brave repo at ${BRAVE_REPO}"
   fi
 else
-  log_skip "Brave Nightly repo (already configured)"
+  log_skip "Brave repo (already configured)"
 fi
 
 # =============================================================================

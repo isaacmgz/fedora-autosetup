@@ -22,6 +22,7 @@ A production-quality, modular bootstrap for a **Fedora 45 / KDE Plasma 6 / Wayla
 14. [Upgrading from Fedora 44](#14-upgrading-from-fedora-44)
 15. [VPN Profiles: Backup & Restore](#15-vpn-profiles-backup--restore)
 16. [Unexpected Suspends or Freezes](#16-unexpected-suspends-or-freezes)
+17. [Páramo Look and a Lighter Desktop](#17-páramo-look-and-a-lighter-desktop)
 
 ---
 
@@ -86,7 +87,7 @@ All of the following were validated against the Fedora 44 repositories; they are
 
 | Tool | Repo | Why |
 |------|------|-----|
-| Brave Nightly | `brave-browser-rpm-nightly.s3.brave.com` | Official Brave repo — most reliable |
+| Brave | `brave-browser-rpm-release.s3.brave.com` | Official Brave repo (stable channel) |
 | kubectl | `pkgs.k8s.io` | Official Kubernetes repo (replaces deprecated packages.cloud.google.com) |
 | Helm | `baltocdn.com/helm` | Official Helm RPM repo |
 | GitHub CLI | `cli.github.com` | Official GitHub repo |
@@ -126,13 +127,16 @@ fedora-workstation-setup/
 │   │   ├── 01-system-update.sh   # dnf upgrade, RPM Fusion, fwupd, reboot prompt
 │   │   ├── 02-repos.sh           # Brave, kubectl, Helm, GitHub CLI, Flathub repos
 │   │   ├── 03-devtools.sh        # Build tools, CLI tools, Neovim deps
-│   │   └── 04-stability.sh       # zram + systemd-oomd (memory pressure), optional zram tuning
+│   │   ├── 04-stability.sh       # zram + systemd-oomd (memory pressure), optional zram tuning
+│   │   └── 05-performance.sh     # Less background RAM: zram size, Baloo, Discover, Dropbox
 │   ├── containers/
 │   │   └── 01-containers.sh      # Podman, kubectl, Helm, kind, minikube, k9s, stern
 │   ├── virt/
 │   │   └── 01-kvm.sh             # KVM/QEMU/libvirt, nested virt, polkit rules
 │   ├── apps/
 │   │   └── 01-applications.sh    # Brave, Dropbox, Spotify, JetBrains, Notion
+│   ├── desktop/
+│   │   └── 01-paramo.sh          # Páramo look: colors, icons, cursor, fonts, Konsole, Starship
 │   ├── network/
 │   │   └── 01-vpn.sh             # NM VPN plugins + restore saved VPN profiles
 │   └── shell/
@@ -142,6 +146,10 @@ fedora-workstation-setup/
 │   ├── vpn-profiles.sh           # Back up / restore NetworkManager VPN profiles
 │   └── diagnose-suspend.sh       # Read-only report after an unexpected suspend/freeze
 ├── configs/
+│   ├── kde/Paramo.colors         # Páramo color scheme for Plasma
+│   ├── konsole/                  # Páramo Konsole color scheme + profile
+│   ├── kitty/                    # Kitty config + Páramo colors
+│   ├── wallpapers/paramo.svg     # Default Páramo wallpaper
 │   ├── zsh/                      # Additional zsh config snippets
 │   ├── neovim/                   # Neovim config templates
 │   └── kde/                      # KDE-specific settings
@@ -204,7 +212,7 @@ chmod +x install.sh scripts/**/*.sh
 | `--dry-run` | Print all actions without executing. Safe to run anytime. |
 | `--yes` / `-y` | Auto-confirm all prompts. |
 | `--skip-reboot` | Skip the reboot prompt after system update. |
-| `--only <module>` | Run only the specified module (`system`, `repos`, `devtools`, `stability`, `containers`, `virt`, `apps`, `shell`, `neovim`, `work`, `vpn`). |
+| `--only <module>` | Run only the specified module (`system`, `repos`, `devtools`, `stability`, `performance`, `containers`, `virt`, `apps`, `shell`, `neovim`, `theme`, `work`, `vpn`). |
 | `--vpn-backup FILE` | Restore VPN profiles from a `tools/vpn-profiles.sh` backup (used by the `vpn` module). |
 
 ---
@@ -218,13 +226,16 @@ chmod +x install.sh scripts/**/*.sh
 4. Prompts for reboot (strongly recommended)
 
 ### `repos` — Repository Configuration
-Configures: Brave Nightly, kubectl (pkgs.k8s.io), Helm, GitHub CLI, Flathub.
+Configures: Brave (stable), kubectl (pkgs.k8s.io), Helm, GitHub CLI, Flathub.
 
 ### `devtools` — Developer Tools
 All core build tools, modern CLI replacements, GitHub CLI, SOPS, pre-commit.
 
 ### `stability` — Memory pressure
 Makes sure zram swap and systemd-oomd (Fedora defaults) are installed and running, and offers zram-friendly kernel memory settings (`/etc/sysctl.d/99-zram-tuning.conf`, reversible). Does not touch suspend settings — see [section 16](#16-unexpected-suspends-or-freezes).
+
+### `performance` — Less background RAM
+Each step asks first and is reversible (undo commands are at the top of the script): zram sized to the full RAM with zstd, Baloo indexing file names only, Discover's background update checker off, Dropbox starting only when opened. It also lists recent systemd-oomd kills, so an app that "crashed" for lack of memory is easy to spot. See [section 17](#17-páramo-look-and-a-lighter-desktop).
 
 ### `containers` — Containers & Kubernetes
 Podman stack, rootless config, kubectl, Helm, kind, minikube, k9s, kubectx, stern, kustomize.
@@ -233,10 +244,13 @@ Podman stack, rootless config, kubectl, Helm, kind, minikube, k9s, kubectx, ster
 KVM/QEMU/libvirt, nested virtualization, polkit rules, user group config.
 
 ### `apps` — Applications
-Brave Nightly, Dropbox (KDE-compatible), Spotify (Flatpak), JetBrains Toolbox (manual), Notion (official Flatpak). Removes Lotion if a previous run installed it.
+Brave (stable; offers to remove Nightly), Dropbox (KDE-compatible, login start optional), Spotify (Flatpak), JetBrains Toolbox (manual), Notion (official Flatpak). Removes Lotion if a previous run installed it.
 
 ### `shell` — Shell Environment
 Zsh + Zinit + Starship, JetBrains Mono Nerd Font, complete `.zshrc` with aliases.
+
+### `theme` — Páramo look
+Breeze + the Páramo color scheme, Papirus-Dark with green folders, Bibata cursor, Inter + JetBrains Mono, Konsole profile, Kitty (Páramo colors, optionally the default terminal), wallpaper, Starship palette and optional RAM/CPU panel widgets. See [section 17](#17-páramo-look-and-a-lighter-desktop).
 
 ### `neovim` — Neovim
 Neovim config with lazy.nvim: LSP (Mason), Telescope, Treesitter, Catppuccin, completion.
@@ -451,7 +465,7 @@ virsh list --all                  # List VMs
 ls -la /dev/kvm                   # Should be accessible
 
 # Applications
-brave-browser-nightly --version
+brave-browser --version
 flatpak list | grep spotify
 flatpak --user list --app | grep -i notion   # com.notion.app.desktop.notion
 
@@ -587,3 +601,56 @@ tools/diagnose-suspend.sh --previous   # if it froze or you had to force a reboo
 ```
 
 It writes `~/suspend-report-DATE.txt` (sleep/lid/power events, KDE power settings, systemd-oomd and kernel OOM kills, kernel errors, how the previous boot ended) and prints a short summary. The `stability` module keeps zram and systemd-oomd on so RAM pressure ends in one app being closed instead of a frozen session.
+
+---
+
+## 17. Páramo Look and a Lighter Desktop
+
+### The look
+
+Dark and calm, taken from the high Andean páramo: peat, moss and frailejón greens with an ochre accent.
+
+| Name | Hex | Used for |
+|------|-----|----------|
+| Turba | `#161A15` | Views, terminal background |
+| Musgo | `#232A21` | Windows, panels |
+| Olivo militar | `#4B5A2E` | Selection |
+| Frailejón | `#A3B18A` | Focus, links, prompt |
+| Niebla | `#E4E6DA` | Text |
+| Ocre | `#D4A940` | Hover, highlights, git branch |
+
+It is built on Plasma's own Breeze theme plus a color scheme file, without Kvantum or store themes, so Plasma upgrades don't break it and it adds no RAM.
+
+```bash
+./install.sh --only theme                                         # apply
+PARAMO_WALLPAPER=~/Pictures/paramo.jpg ./install.sh --only theme  # with your own photo
+```
+
+### Kitty
+
+The `theme` module installs Kitty from Fedora's repos with `~/.config/kitty/paramo.conf`. A new `kitty.conf` is written only if you don't have one; otherwise one `include paramo.conf` line is added (with a backup). Konsole stays installed.
+
+- Splits: **F5** opens one below, **F6** to the right, **F7** toggles full size.
+- `kitten ssh lab-server`: SSH that brings your terminal setup along.
+- `kitten icat image.png`: images in the terminal. `kitten diff a b`: side-by-side diffs.
+
+Back to stock: System Settings → Colors & Themes → Breeze Dark, or `plasma-apply-colorscheme BreezeDark`.
+
+### Where the RAM goes
+
+On a 16 GB laptop the usual weight is the browser, Electron apps (Notion, Spotify) and background services. When memory runs out, systemd-oomd closes the app using the most, which looks like a crash. Check with:
+
+```bash
+journalctl -u systemd-oomd --since "7 days ago" | grep -i killed
+```
+
+The `performance` module trims the background; these are manual:
+
+- **Brave**: Settings → System → Performance → Memory Saver on.
+- **Notion / Spotify**: as web apps in the browser they share its engine instead of each running their own.
+
+### Anything in Rust?
+
+- **Browser**: Servo (Rust engine) is not ready for daily use yet. Firefox is the browser with the most Rust inside.
+- **Desktop**: COSMIC is written in Rust and Fedora 45 has a COSMIC spin. To try it without reinstalling, add it as a second session and pick it at login: `sudo dnf install @cosmic-desktop-environment`. Remove it the same way (`sudo dnf remove @cosmic-desktop-environment`).
+- **Terminal tools** already installed by `devtools`/`shell` are Rust: ripgrep, fd, bat, eza, delta, Starship.

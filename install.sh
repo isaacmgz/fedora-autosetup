@@ -73,8 +73,8 @@ OPTIONS:
   --skip-reboot     Do not prompt for reboot after system update
   --only <module>   Run only a specific module:
                       system | repos | devtools | stability |
-                      containers | virt | apps | shell | neovim |
-                      work | vpn
+                      performance | containers | virt | apps |
+                      shell | neovim | theme | work | vpn
   --vpn-backup FILE Restore VPN profiles from a tools/vpn-profiles.sh backup
   --help            Show this help
 
@@ -83,6 +83,7 @@ EXAMPLES:
   ./install.sh --dry-run            # Preview all actions
   ./install.sh --yes --skip-reboot  # Non-interactive CI-style run
   ./install.sh --only containers    # Run only the containers module
+  PARAMO_WALLPAPER=~/Pictures/paramo.jpg ./install.sh --only theme   # Páramo look with your own photo
   ./install.sh --only vpn --vpn-backup ~/vpn-backup/vpn-backup-host-DATE.tar.gz.age
 
 TOOLS (run directly, outside install.sh):
@@ -163,6 +164,9 @@ main() {
   # ── Phase 2b: Memory/stability defaults (zram, systemd-oomd) ───────────────
   run_module "stability" "${SCRIPTS_DIR}/system/04-stability.sh"
 
+  # ── Phase 2c: Lighter background (zram size, Baloo, Discover, Dropbox) ──────
+  run_module "performance" "${SCRIPTS_DIR}/system/05-performance.sh"
+
   # ── Phase 3: Containers & Kubernetes ────────────────────────────────────────
   run_module "containers" "${SCRIPTS_DIR}/containers/01-containers.sh"
 
@@ -177,6 +181,9 @@ main() {
 
   # ── Phase 7: Neovim ─────────────────────────────────────────────────────────
   run_module "neovim"    "${SCRIPTS_DIR}/shell/02-neovim.sh"
+
+  # ── Phase 7b: Desktop look — Páramo (after shell: it recolors Starship) ─────
+  run_module "theme"     "${SCRIPTS_DIR}/desktop/01-paramo.sh"
 
   # ── Phase 8: Work environment (Kaskey project) ───────────────────────────────
   run_module "work"      "${SCRIPTS_DIR}/work/01-kaskey.sh"
