@@ -13,6 +13,24 @@ source "${LIB_DIR}/pkg.sh"
 
 log_section "System Update"
 
+# ── Step 0: Faster downloads ─────────────────────────────────────────────────
+# DNF downloads 3 packages at a time by default. 10 makes the first big
+# upgrade on a fresh install much quicker. DNF5 reads /etc/dnf/dnf.conf too.
+# Undo: delete the max_parallel_downloads line from /etc/dnf/dnf.conf
+DNF_CONF="/etc/dnf/dnf.conf"
+if [[ -f "${DNF_CONF}" ]] && grep -q '^max_parallel_downloads' "${DNF_CONF}"; then
+  log_skip "DNF parallel downloads (already set)"
+elif "${DRY_RUN}"; then
+  log_dry "Would add max_parallel_downloads=10 to ${DNF_CONF}"
+elif confirm "Let DNF download 10 packages at a time (faster updates)?" --default-yes; then
+  if [[ -f "${DNF_CONF}" ]] && grep -q '^\[main\]' "${DNF_CONF}"; then
+    sudo sed -i '/^\[main\]/a max_parallel_downloads=10' "${DNF_CONF}"
+  else
+    printf '[main]\nmax_parallel_downloads=10\n' | sudo tee -a "${DNF_CONF}" > /dev/null
+  fi
+  log_success "DNF downloads 10 packages at a time"
+fi
+
 # ── Step 1: Refresh metadata ──────────────────────────────────────────────────
 log_step "Refreshing DNF metadata"
 run_cmd --as-root "${DNF_CMD}" makecache
