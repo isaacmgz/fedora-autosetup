@@ -73,7 +73,7 @@ OPTIONS:
   --skip-reboot     Do not prompt for reboot after system update
   --only <module>   Run only a specific module:
                       system | repos | devtools | stability |
-                      performance | containers | virt | apps |
+                      performance | tuning | containers | virt | apps |
                       shell | neovim | theme | work | vpn
   --vpn-backup FILE Restore VPN profiles from a tools/vpn-profiles.sh backup
   --help            Show this help
@@ -166,6 +166,9 @@ main() {
 
   # ── Phase 2c: Lighter background (zram size, Baloo, Discover, Dropbox) ──────
   run_module "performance" "${SCRIPTS_DIR}/system/05-performance.sh"
+
+  # ── Phase 2d: Power, video decoding, boot services, disk, firmware ──────────
+  run_module "tuning"    "${SCRIPTS_DIR}/system/06-tuning.sh"
 
   # ── Phase 3: Containers & Kubernetes ────────────────────────────────────────
   run_module "containers" "${SCRIPTS_DIR}/containers/01-containers.sh"

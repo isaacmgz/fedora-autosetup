@@ -23,6 +23,7 @@ A production-quality, modular bootstrap for a **Fedora 45 / KDE Plasma 6 / Wayla
 15. [VPN Profiles: Backup & Restore](#15-vpn-profiles-backup--restore)
 16. [Unexpected Suspends or Freezes](#16-unexpected-suspends-or-freezes)
 17. [Páramo Look and a Lighter Desktop](#17-páramo-look-and-a-lighter-desktop)
+18. [Fresh Install Checklist](#18-fresh-install-checklist)
 
 ---
 
@@ -128,7 +129,8 @@ fedora-workstation-setup/
 │   │   ├── 02-repos.sh           # Brave, kubectl, Helm, GitHub CLI, Flathub repos
 │   │   ├── 03-devtools.sh        # Build tools, CLI tools, Neovim deps
 │   │   ├── 04-stability.sh       # zram + systemd-oomd (memory pressure), optional zram tuning
-│   │   └── 05-performance.sh     # Less background RAM: zram size, Baloo, Discover, Dropbox
+│   │   ├── 05-performance.sh     # Less background RAM: zram size, Baloo, Discover, Dropbox
+│   │   └── 06-tuning.sh          # Power on battery, GPU video decoding, boot services, disk, firmware
 │   ├── containers/
 │   │   └── 01-containers.sh      # Podman, kubectl, Helm, kind, minikube, k9s, stern
 │   ├── virt/
@@ -212,7 +214,7 @@ chmod +x install.sh scripts/**/*.sh
 | `--dry-run` | Print all actions without executing. Safe to run anytime. |
 | `--yes` / `-y` | Auto-confirm all prompts. |
 | `--skip-reboot` | Skip the reboot prompt after system update. |
-| `--only <module>` | Run only the specified module (`system`, `repos`, `devtools`, `stability`, `performance`, `containers`, `virt`, `apps`, `shell`, `neovim`, `theme`, `work`, `vpn`). |
+| `--only <module>` | Run only the specified module (`system`, `repos`, `devtools`, `stability`, `performance`, `tuning`, `containers`, `virt`, `apps`, `shell`, `neovim`, `theme`, `work`, `vpn`). |
 | `--vpn-backup FILE` | Restore VPN profiles from a `tools/vpn-profiles.sh` backup (used by the `vpn` module). |
 
 ---
@@ -220,7 +222,7 @@ chmod +x install.sh scripts/**/*.sh
 ## 5. Modules
 
 ### `system` — System Update
-1. `dnf upgrade --best --allowerasing`
+1. Offers faster DNF downloads (`max_parallel_downloads=10`), then `dnf upgrade --best --allowerasing`
 2. Enables RPM Fusion Free + Nonfree
 3. Runs `fwupdmgr` firmware check
 4. Prompts for reboot (strongly recommended)
@@ -236,6 +238,9 @@ Makes sure zram swap and systemd-oomd (Fedora defaults) are installed and runnin
 
 ### `performance` — Less background RAM
 Each step asks first and is reversible (undo commands are at the top of the script): zram sized to the full RAM with zstd, Baloo indexing file names only, Discover's background update checker off, Dropbox starting only when opened. It also lists recent systemd-oomd kills, so an app that "crashed" for lack of memory is easy to spot. See [section 17](#17-páramo-look-and-a-lighter-desktop).
+
+### `tuning` — Speed and battery beyond RAM
+Power profile that follows the charger (tuned-ppd), GPU video decoding on Intel (full ffmpeg + intel-media-driver from RPM Fusion), one question per boot service you may not need (wait-online, ModemManager, CUPS, Bluetooth), Btrfs compression check, weekly TRIM, automatic firmware list refresh, and a read-only report of boot time and the heaviest apps. See [section 18](#18-fresh-install-checklist).
 
 ### `containers` — Containers & Kubernetes
 Podman stack, rootless config, kubectl, Helm, kind, minikube, k9s, kubectx, stern, kustomize.
@@ -654,3 +659,60 @@ The `performance` module trims the background; these are manual:
 - **Browser**: Servo (Rust engine) is not ready for daily use yet. Firefox is the browser with the most Rust inside.
 - **Desktop**: COSMIC is written in Rust and Fedora 45 has a COSMIC spin. To try it without reinstalling, add it as a second session and pick it at login: `sudo dnf install @cosmic-desktop-environment`. Remove it the same way (`sudo dnf remove @cosmic-desktop-environment`).
 - **Terminal tools** already installed by `devtools`/`shell` are Rust: ripgrep, fd, bat, eza, delta, Starship.
+
+---
+
+## 18. Fresh Install Checklist
+
+### Before wiping the disk
+
+1. **VPN profiles** (LIS-UdeA, MikroTik): `tools/vpn-profiles.sh backup ~/vpn-backup --encrypt`, then copy the `.age` file **off the laptop** (USB or cloud). It carries the certificates the profiles use.
+2. **Brave**: turn on Brave Sync and save the sync code somewhere safe.
+3. **Anything in `~`** not in the cloud: SSH keys (`~/.ssh`), `~/.aws`, `~/.kube`, dotfiles you changed by hand, projects without a remote.
+4. **Dual boot**: install Windows first, then Fedora, so Fedora's GRUB stays in charge and finds Windows.
+
+### On the new Fedora 45 (KDE)
+
+```bash
+git clone https://github.com/isaacmgz/fedora-autosetup.git ~/fedora-autosetup
+cd ~/fedora-autosetup
+./install.sh            # reboot when the system module asks
+./install.sh --skip-reboot --vpn-backup ~/vpn-backup-FILE.tar.gz.age
+```
+
+Run it from a Plasma session (not a TTY), so the `theme` module can apply the look.
+
+### Module order and why
+
+| Order | Module | Why here |
+|-------|--------|----------|
+| 1 | `system` | Faster DNF, full upgrade, RPM Fusion, firmware check, reboot |
+| 2 | `repos` | Brave, kubectl, GitHub CLI, Flathub before anything installs from them |
+| 3 | `devtools` | CLI tools later modules use |
+| 4 | `stability` | zram + systemd-oomd on before heavy apps arrive |
+| 5 | `performance` | Background RAM trims (zram size, Baloo, Discover) |
+| 6 | `tuning` | Needs RPM Fusion from `system` for video decoding |
+| 7–8 | `containers`, `virt` | Independent |
+| 9 | `apps` | Brave, Dropbox (asks about login start), Spotify, **Notion (official Flatpak, unchanged)** |
+| 10–11 | `shell`, `neovim` | Zsh, Starship, Nerd Font |
+| 12 | `theme` | After `shell`: needs the Nerd Font and recolors Starship |
+| 13 | `work` | Work toolchain |
+| 14 | `vpn` | Last: restores your VPN backup |
+
+Every module asks before it changes anything, so you can say no and run it later with `./install.sh --only <module>`.
+
+### What's worth it, and what isn't
+
+Measured on this laptop (i7-1355U, 15 GiB, Fedora 44, 2026-12-20): memory pressure 0, zram unused, no oomd or kernel OOM kills in 30 days. RAM is not the bottleneck; the wins are small background trims (ABRT ~0.5 GB, Discover notifier ~0.4 GB) and boot (NetworkManager-wait-online 6.6 s).
+
+Already on in Fedora, nothing to do: MGLRU, THP `madvise`, tuned-ppd with `balanced-battery` on battery, Btrfs `compress=zstd:1` + `discard=async`, systemd-oomd.
+
+Not recommended here:
+
+- **zswap instead of zram**: needs a real swap partition or a NOCOW swapfile on Btrfs (which blocks snapshots of that subvolume). Only worth it if you want hibernation.
+- **earlyoom**: a second OOM killer next to systemd-oomd; they fight.
+- **ananicy-cpp, preload**: Plasma and systemd already prioritise apps with cgroups; preload is pointless on NVMe.
+- **TLP, auto-cpufreq, `powertop --auto-tune`**: conflict with tuned-ppd; powertop's USB autosuspend breaks mice and docks.
+- **`mitigations=off`**: small speed gain, real security loss.
+- **Extreme `swappiness`/"debloat" scripts**: the zram values in `stability` (swappiness 180) are the standard ones for zram; random scripts remove things Plasma needs.
+- **sched_ext schedulers (scx_lavd…)**: packaged in Fedora and fun to try live (`sudo scx_lavd`, Ctrl+C returns to the default scheduler), but no clear gain for desktop work; not automated here.
