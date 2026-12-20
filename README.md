@@ -700,3 +700,19 @@ Run it from a Plasma session (not a TTY), so the `theme` module can apply the lo
 | 14 | `vpn` | Last: restores your VPN backup |
 
 Every module asks before it changes anything, so you can say no and run it later with `./install.sh --only <module>`.
+
+### What's worth it, and what isn't
+
+Measured on this laptop (i7-1355U, 15 GiB, Fedora 44, 2026-12-20): memory pressure 0, zram unused, no oomd or kernel OOM kills in 30 days. RAM is not the bottleneck; the wins are small background trims (ABRT ~0.5 GB, Discover notifier ~0.4 GB) and boot (NetworkManager-wait-online 6.6 s).
+
+Already on in Fedora, nothing to do: MGLRU, THP `madvise`, tuned-ppd with `balanced-battery` on battery, Btrfs `compress=zstd:1` + `discard=async`, systemd-oomd.
+
+Not recommended here:
+
+- **zswap instead of zram**: needs a real swap partition or a NOCOW swapfile on Btrfs (which blocks snapshots of that subvolume). Only worth it if you want hibernation.
+- **earlyoom**: a second OOM killer next to systemd-oomd; they fight.
+- **ananicy-cpp, preload**: Plasma and systemd already prioritise apps with cgroups; preload is pointless on NVMe.
+- **TLP, auto-cpufreq, `powertop --auto-tune`**: conflict with tuned-ppd; powertop's USB autosuspend breaks mice and docks.
+- **`mitigations=off`**: small speed gain, real security loss.
+- **Extreme `swappiness`/"debloat" scripts**: the zram values in `stability` (swappiness 180) are the standard ones for zram; random scripts remove things Plasma needs.
+- **sched_ext schedulers (scx_lavd…)**: packaged in Fedora and fun to try live (`sudo scx_lavd`, Ctrl+C returns to the default scheduler), but no clear gain for desktop work; not automated here.

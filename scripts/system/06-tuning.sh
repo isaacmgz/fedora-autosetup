@@ -13,7 +13,7 @@
 #   1. Power profile follows the charger: balanced on AC, battery-saving on
 #      battery (tuned-ppd, Fedora's default power daemon)
 #   2. Hardware video decoding on Intel graphics (full ffmpeg + intel-media-driver)
-#   3. Boot services you may not use (one question each)
+#   3. Boot services you may not use (one question each), incl. ABRT
 #   4. Disk: Btrfs compression check, weekly TRIM
 #   5. Firmware: automatic fwupd metadata refresh
 #   6. Report: boot time, slowest services, heaviest apps (read-only)
@@ -80,7 +80,7 @@ systemctl is-active tuned-ppd &>/dev/null && log_info "Power daemon: tuned-ppd a
 # ffmpeg + intel-media-driver let the GPU do it (VA-API). Needs RPM Fusion,
 # which the system module enables.
 # Undo: sudo dnf swap ffmpeg ffmpeg-free --allowerasing
-#       sudo dnf remove intel-media-driver
+#       sudo dnf swap intel-media-driver libva-intel-media-driver --allowerasing
 # -----------------------------------------------------------------------------
 log_step "Hardware video decoding"
 intel_gpu=false
@@ -100,7 +100,15 @@ elif confirm "Let the Intel GPU decode video (full ffmpeg + intel-media-driver f
   else
     dnf_install_optional ffmpeg
   fi
-  dnf_install_optional intel-media-driver libva-utils
+  # Fedora ships a reduced libva-intel-media-driver; RPM Fusion's
+  # intel-media-driver is the full build and replaces it.
+  if rpm_installed libva-intel-media-driver; then
+    sudo "${DNF_CMD}" swap -y libva-intel-media-driver intel-media-driver --allowerasing \
+      || log_warn "intel-media-driver swap failed"
+  else
+    dnf_install_optional intel-media-driver
+  fi
+  dnf_install_optional libva-utils
   log_success "VA-API ready — check with: vainfo"
   log_info "Brave: brave://gpu should list 'Video Decode: Hardware accelerated'."
 else
@@ -143,6 +151,24 @@ offer_disable ModemManager.service "Only needed for SIM/4G modems."
 offer_disable cups.service "Printing still works on demand through cups.socket."
 # Bluetooth: keep it if you use earbuds, a mouse or a keyboard over Bluetooth.
 offer_disable bluetooth.service "Keep it if you use Bluetooth earbuds, mouse or keyboard."
+
+# ABRT (crash reporting) runs several watchers that together can hold ~0.5 GB.
+# Turning them off only stops automatic crash reports; coredumps still go to
+# the journal (coredumpctl list). Undo: sudo systemctl enable --now <unit>
+abrt_units=()
+for u in abrtd.service abrt-journal-core.service abrt-oops.service abrt-xorg.service abrt-vmcore.service; do
+  if systemctl is-enabled "${u}" &>/dev/null; then abrt_units+=("${u}"); fi
+done
+if [[ ${#abrt_units[@]} -eq 0 ]]; then
+  log_skip "ABRT crash reporting (not running)"
+elif "${DRY_RUN}"; then
+  log_dry "Would offer to disable: ${abrt_units[*]}"
+elif confirm "Turn off ABRT crash reporting (${#abrt_units[@]} services, about 0.5 GB of RAM)?" --default-yes; then
+  sudo systemctl disable --now "${abrt_units[@]}" || log_warn "Could not disable some ABRT units"
+  log_success "ABRT off (crashes still listed by: coredumpctl list)"
+else
+  log_skip "ABRT (kept)"
+fi
 
 # =============================================================================
 # 4. Disk: Btrfs compression and TRIM
