@@ -613,7 +613,23 @@ It writes `~/suspend-report-DATE.txt` (sleep/lid/power events, KDE power setting
 
 ### The look
 
-Dark and calm, taken from the high Andean páramo: peat, moss and frailejón greens with an ochre accent.
+Dark and calm, taken from the high Andean páramo. Two variants, chosen with `PARAMO_VARIANT`:
+
+**Grafito (default)**: neutral graphite surfaces, close to Breeze Dark, with sage green only where your attention is (focus, selection, active tab, cursor). Ochre is kept for warnings. Grey Papirus folders, graphite wallpaper with green frailejones.
+
+| Name | Hex | Used for |
+|------|-----|----------|
+| Carbón | `#16181A` | Views, terminal background |
+| Grafito | `#202326` | Windows, headers, title bars |
+| Pizarra | `#2A2E32` | Buttons, alternate rows, inactive tabs |
+| Borde | `#3A3F44` | Inactive borders |
+| Niebla | `#E3E5E8` | Text |
+| Salvia | `#8FAF7A` | Focus, links, active tab, cursor |
+| Brote | `#A9C795` | Hover, active text |
+| Musgo | `#526E46` | Selection (white text on it: 5.3:1 contrast) |
+| Ocre | `#D4A940` | Warnings only |
+
+**Verde**: the original all-green look: peat, moss and frailejón greens with an ochre accent, green folders.
 
 | Name | Hex | Used for |
 |------|-----|----------|
@@ -624,16 +640,19 @@ Dark and calm, taken from the high Andean páramo: peat, moss and frailejón gre
 | Niebla | `#E4E6DA` | Text |
 | Ocre | `#D4A940` | Hover, highlights, git branch |
 
+Both color schemes are installed, so you can also switch in System Settings → Colors & Themes. The Starship prompt keeps the Páramo palette in both.
+
 It is built on Plasma's own Breeze theme plus a color scheme file, without Kvantum or store themes, so Plasma upgrades don't break it and it adds no RAM.
 
 ```bash
-./install.sh --only theme                                         # apply
+./install.sh --only theme                                         # apply (Grafito)
+PARAMO_VARIANT=verde ./install.sh --only theme                    # the all-green variant
 PARAMO_WALLPAPER=~/Pictures/paramo.jpg ./install.sh --only theme  # with your own photo
 ```
 
 ### Kitty
 
-The `theme` module installs Kitty from Fedora's repos with `~/.config/kitty/paramo.conf`. A new `kitty.conf` is written only if you don't have one; otherwise one `include paramo.conf` line is added (with a backup). Konsole stays installed.
+The `theme` module installs Kitty from Fedora's repos with `~/.config/kitty/paramo.conf` (the chosen variant's colors: `paramo-grafito.conf` or `paramo.conf` from `configs/kitty/`). A new `kitty.conf` is written only if you don't have one; otherwise one `include paramo.conf` line is added (with a backup). Konsole stays installed.
 
 - Splits: **Ctrl+Shift+←/→/↑/↓** opens one on that side, **Ctrl+Shift+M** toggles full size, **Ctrl+Shift+W** closes only the current split (no Fn key needed on laptops; F5–F7 stay free for htop, mc…). Tabs move with Ctrl+Tab / Ctrl+Shift+Tab.
 - **Ctrl+C / Ctrl+V** copy and paste. Ctrl+C still interrupts when nothing is selected. In Neovim, visual-block mode is Ctrl+Q.
