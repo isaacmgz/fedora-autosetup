@@ -214,7 +214,7 @@ chmod +x install.sh scripts/**/*.sh
 | `--dry-run` | Print all actions without executing. Safe to run anytime. |
 | `--yes` / `-y` | Auto-confirm all prompts. |
 | `--skip-reboot` | Skip the reboot prompt after system update. |
-| `--only <module>` | Run only the specified module (`system`, `repos`, `devtools`, `stability`, `performance`, `tuning`, `containers`, `virt`, `apps`, `shell`, `neovim`, `theme`, `input`, `work`, `vpn`). |
+| `--only <module>` | Run only the specified module (`system`, `repos`, `devtools`, `stability`, `performance`, `tuning`, `containers`, `virt`, `apps`, `shell`, `neovim`, `theme`, `work`, `vpn`). |
 | `--vpn-backup FILE` | Restore VPN profiles from a `tools/vpn-profiles.sh` backup (used by the `vpn` module). |
 
 ---
@@ -256,9 +256,6 @@ Zsh + Zinit + Starship, JetBrains Mono Nerd Font, complete `.zshrc` with aliases
 
 ### `theme` — Páramo look
 Breeze + the Páramo color scheme, Papirus-Dark with green folders, Bibata cursor, Inter + JetBrains Mono, Konsole profile, Kitty (Páramo colors, optionally the default terminal), wallpaper, Starship palette and optional RAM/CPU panel widgets. See [section 17](#17-páramo-look-and-a-lighter-desktop).
-
-### `input` — Mouse and touchpad
-Turns the touchpad off while an external mouse is plugged in (back on when it's unplugged), through KWin's input devices — the same switch as System Settings → Touchpad, saved in `~/.config/kcminputrc`. Needs a Plasma session, no sudo.
 
 ### `neovim` — Neovim
 Neovim config with lazy.nvim: LSP (Mason), Telescope, Treesitter, Catppuccin, completion.
@@ -721,7 +718,6 @@ Run it from a Plasma session (not a TTY), so the `theme` module can apply the lo
 | 9 | `apps` | Brave, Dropbox (asks about login start), Spotify, **Notion (official Flatpak, unchanged)** |
 | 10–11 | `shell`, `neovim` | Zsh, Starship, Nerd Font |
 | 12 | `theme` | After `shell`: needs the Nerd Font and recolors Starship |
-| 12b | `input` | Touchpad off while a mouse is plugged in (needs the Plasma session) |
 | 13 | `work` | Work toolchain |
 | 14 | `vpn` | Last: restores your VPN backup |
 
@@ -737,6 +733,7 @@ After the system module, run the rest one module at a time (`./install.sh --only
 | `kubectl` installs v1.32 (out of support) | Channel pinned in `repos` | Channel `v1.38`; an old `kubernetes.repo` is moved to it, then `sudo dnf upgrade kubectl` |
 | Bibata cursor "not found" | Plasma lists cursors from `~/.icons` and `/usr/share/icons`, not `~/.local/share/icons` | `theme` links Bibata into `~/.icons` |
 | Ctrl+Alt+T still opens Konsole | The shortcut belongs to Konsole's `.desktop`, not to the default-terminal setting | `theme` moves the shortcut to Kitty (from next login) |
+| Touchpad does nothing | The laptop's touchpad key (Fn+F7 on the Aspire Vero) turned it off; Plasma shows an on-screen notice when it toggles | Press it again. Plasma's default keeps the touchpad on with a mouse plugged in, so no module changes it |
 
 ### What's worth it, and what isn't
 
