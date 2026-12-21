@@ -74,7 +74,7 @@ OPTIONS:
   --only <module>   Run only a specific module:
                       system | repos | devtools | stability |
                       performance | tuning | containers | virt | apps |
-                      shell | neovim | theme | work | vpn
+                      shell | neovim | theme | input | work | vpn
   --vpn-backup FILE Restore VPN profiles from a tools/vpn-profiles.sh backup
   --help            Show this help
 
@@ -187,6 +187,9 @@ main() {
 
   # ── Phase 7b: Desktop look — Páramo (after shell: it recolors Starship) ─────
   run_module "theme"     "${SCRIPTS_DIR}/desktop/01-paramo.sh"
+
+  # ── Phase 7c: Mouse and touchpad (touchpad off while a mouse is plugged in) ─
+  run_module "input"     "${SCRIPTS_DIR}/desktop/02-input.sh"
 
   # ── Phase 8: Work environment (Kaskey project) ───────────────────────────────
   run_module "work"      "${SCRIPTS_DIR}/work/01-kaskey.sh"

@@ -214,7 +214,7 @@ chmod +x install.sh scripts/**/*.sh
 | `--dry-run` | Print all actions without executing. Safe to run anytime. |
 | `--yes` / `-y` | Auto-confirm all prompts. |
 | `--skip-reboot` | Skip the reboot prompt after system update. |
-| `--only <module>` | Run only the specified module (`system`, `repos`, `devtools`, `stability`, `performance`, `tuning`, `containers`, `virt`, `apps`, `shell`, `neovim`, `theme`, `work`, `vpn`). |
+| `--only <module>` | Run only the specified module (`system`, `repos`, `devtools`, `stability`, `performance`, `tuning`, `containers`, `virt`, `apps`, `shell`, `neovim`, `theme`, `input`, `work`, `vpn`). |
 | `--vpn-backup FILE` | Restore VPN profiles from a `tools/vpn-profiles.sh` backup (used by the `vpn` module). |
 
 ---
@@ -256,6 +256,9 @@ Zsh + Zinit + Starship, JetBrains Mono Nerd Font, complete `.zshrc` with aliases
 
 ### `theme` — Páramo look
 Breeze + the Páramo color scheme, Papirus-Dark with green folders, Bibata cursor, Inter + JetBrains Mono, Konsole profile, Kitty (Páramo colors, optionally the default terminal), wallpaper, Starship palette and optional RAM/CPU panel widgets. See [section 17](#17-páramo-look-and-a-lighter-desktop).
+
+### `input` — Mouse and touchpad
+Turns the touchpad off while an external mouse is plugged in (back on when it's unplugged), through KWin's input devices — the same switch as System Settings → Touchpad, saved in `~/.config/kcminputrc`. Needs a Plasma session, no sudo.
 
 ### `neovim` — Neovim
 Neovim config with lazy.nvim: LSP (Mason), Telescope, Treesitter, Catppuccin, completion.
@@ -615,7 +618,7 @@ It writes `~/suspend-report-DATE.txt` (sleep/lid/power events, KDE power setting
 
 Dark and calm, taken from the high Andean páramo. Two variants, chosen with `PARAMO_VARIANT`:
 
-**Grafito (default)**: neutral graphite surfaces, close to Breeze Dark, with a pale military green (low saturation, no olive) only where your attention is (focus, selection, active tab, cursor). Ochre is kept for warnings. Grey Papirus folders, graphite wallpaper with military-green frailejones.
+**Grafito (default)**: neutral graphite surfaces, close to Breeze Dark, with a pale military green (low saturation, no olive) only where your attention is (focus, selection, active tab, cursor). Ochre is kept for warnings. Grey Papirus folders. Wallpaper: `paramo-osos.webp`, spectacled bears among frailejones under a snowy peak (2720×1530); `paramo-grafito.svg` is the flat graphite fallback.
 
 | Name | Hex | Used for |
 |------|-----|----------|
@@ -654,6 +657,7 @@ PARAMO_WALLPAPER=~/Pictures/paramo.jpg ./install.sh --only theme  # with your ow
 
 The `theme` module installs Kitty from Fedora's repos with `~/.config/kitty/paramo.conf` (the chosen variant's colors: `paramo-grafito.conf` or `paramo.conf` from `configs/kitty/`). A new `kitty.conf` is written only if you don't have one; otherwise one `include paramo.conf` line is added (with a backup). Konsole stays installed.
 
+- **Alt+←/→/↑/↓** moves the focus to the split on that side.
 - Splits: **Ctrl+Shift+←/→/↑/↓** opens one on that side, **Ctrl+Shift+M** toggles full size, **Ctrl+Shift+W** closes only the current split (no Fn key needed on laptops; F5–F7 stay free for htop, mc…). Tabs move with Ctrl+Tab / Ctrl+Shift+Tab.
 - **Ctrl+C / Ctrl+V** copy and paste. Ctrl+C still interrupts when nothing is selected. In Neovim, visual-block mode is Ctrl+Q.
 - Ctrl+Alt+T opens Kitty once it is the default terminal (from the next login).
@@ -717,6 +721,7 @@ Run it from a Plasma session (not a TTY), so the `theme` module can apply the lo
 | 9 | `apps` | Brave, Dropbox (asks about login start), Spotify, **Notion (official Flatpak, unchanged)** |
 | 10–11 | `shell`, `neovim` | Zsh, Starship, Nerd Font |
 | 12 | `theme` | After `shell`: needs the Nerd Font and recolors Starship |
+| 12b | `input` | Touchpad off while a mouse is plugged in (needs the Plasma session) |
 | 13 | `work` | Work toolchain |
 | 14 | `vpn` | Last: restores your VPN backup |
 

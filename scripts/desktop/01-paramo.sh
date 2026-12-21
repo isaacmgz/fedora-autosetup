@@ -11,6 +11,7 @@
 #   grafito (default) — neutral graphite surfaces, sage green only as accent
 #     carbón #16181A · grafito #202326 · pizarra #2A2E32 · niebla #E3E5E8
 #     salvia #8FAF7A · brote #A9C795 · musgo #526E46 (selection) · grey folders
+#     wallpaper: paramo-osos.webp (spectacled bears in the páramo)
 #   verde — the original all-green look
 #     turba #161A15 · musgo #232A21 · olivo #4B5A2E · frailejón #A3B18A
 #     niebla #E4E6DA · ocre #D4A940 · green folders
@@ -57,6 +58,7 @@ case "${PARAMO_VARIANT}" in
     COLOR_SCHEME="ParamoGrafito"      # configs/kde/<name>.colors, konsole/<name>.colorscheme
     KITTY_THEME="paramo-grafito.conf" # configs/kitty/
     WALL_NAME="paramo-grafito"        # configs/wallpapers/<name>.svg
+    WALL_IMAGE="paramo-osos.webp"     # configs/wallpapers/: used instead of the SVG
     PAPIRUS_FOLDER_COLOR="grey"
     ;;
   verde)
@@ -64,6 +66,7 @@ case "${PARAMO_VARIANT}" in
     COLOR_SCHEME="Paramo"
     KITTY_THEME="paramo.conf"
     WALL_NAME="paramo"
+    WALL_IMAGE=""
     PAPIRUS_FOLDER_COLOR="green"
     ;;
   *) die "PARAMO_VARIANT must be 'grafito' or 'verde' (got '${PARAMO_VARIANT}')" ;;
@@ -163,8 +166,15 @@ else
   sed -i "s/^ColorScheme=.*/ColorScheme=${COLOR_SCHEME}/" "${KONSOLE_DIR}/Paramo.profile"
   install -m 644 "${THEME_SRC}/wallpapers/paramo.svg" "${WALL_DIR}/paramo.svg"
   install -m 644 "${THEME_SRC}/wallpapers/paramo-grafito.svg" "${WALL_DIR}/paramo-grafito.svg"
+  if [[ -n "${WALL_IMAGE}" && -f "${THEME_SRC}/wallpapers/${WALL_IMAGE}" ]]; then
+    install -m 644 "${THEME_SRC}/wallpapers/${WALL_IMAGE}" "${WALL_DIR}/${WALL_IMAGE}"
+  fi
 
+  # Priority: PARAMO_WALLPAPER, then the variant's photo, then its SVG (rendered to PNG)
   WALLPAPER="${PARAMO_WALLPAPER:-}"
+  if [[ -z "${WALLPAPER}" && -n "${WALL_IMAGE}" && -f "${WALL_DIR}/${WALL_IMAGE}" ]]; then
+    WALLPAPER="${WALL_DIR}/${WALL_IMAGE}"
+  fi
   if [[ -z "${WALLPAPER}" ]]; then
     WALLPAPER="${WALL_DIR}/${WALL_NAME}.svg"
     if has_cmd rsvg-convert; then
