@@ -635,7 +635,9 @@ PARAMO_WALLPAPER=~/Pictures/paramo.jpg ./install.sh --only theme  # with your ow
 
 The `theme` module installs Kitty from Fedora's repos with `~/.config/kitty/paramo.conf`. A new `kitty.conf` is written only if you don't have one; otherwise one `include paramo.conf` line is added (with a backup). Konsole stays installed.
 
-- Splits: **F5** opens one below, **F6** to the right, **F7** toggles full size.
+- Splits: **Ctrl+Shift+D** opens one to the right, **Ctrl+Shift+I** below, **Ctrl+Shift+M** toggles full size (no Fn key needed on laptops; F5–F7 stay free for htop, mc…).
+- **Ctrl+C / Ctrl+V** copy and paste. Ctrl+C still interrupts when nothing is selected. In Neovim, visual-block mode is Ctrl+Q.
+- Ctrl+Alt+T opens Kitty once it is the default terminal (from the next login).
 - `kitten ssh lab-server`: SSH that brings your terminal setup along.
 - `kitten icat image.png`: images in the terminal. `kitten diff a b`: side-by-side diffs.
 
