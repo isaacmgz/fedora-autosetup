@@ -615,7 +615,7 @@ It writes `~/suspend-report-DATE.txt` (sleep/lid/power events, KDE power setting
 
 Dark and calm, taken from the high Andean páramo. Two variants, chosen with `PARAMO_VARIANT`:
 
-**Grafito (default)**: neutral graphite surfaces, close to Breeze Dark, with sage green only where your attention is (focus, selection, active tab, cursor). Ochre is kept for warnings. Grey Papirus folders, graphite wallpaper with green frailejones.
+**Grafito (default)**: neutral graphite surfaces, close to Breeze Dark, with a pale military green (low saturation, no olive) only where your attention is (focus, selection, active tab, cursor). Ochre is kept for warnings. Grey Papirus folders, graphite wallpaper with military-green frailejones.
 
 | Name | Hex | Used for |
 |------|-----|----------|
@@ -624,9 +624,9 @@ Dark and calm, taken from the high Andean páramo. Two variants, chosen with `PA
 | Pizarra | `#2A2E32` | Buttons, alternate rows, inactive tabs |
 | Borde | `#3A3F44` | Inactive borders |
 | Niebla | `#E3E5E8` | Text |
-| Salvia | `#8FAF7A` | Focus, links, active tab, cursor |
-| Brote | `#A9C795` | Hover, active text |
-| Musgo | `#526E46` | Selection (white text on it: 5.3:1 contrast) |
+| Militar | `#8A9A82` | Focus, links, active tab, cursor |
+| Militar claro | `#A4B29C` | Hover, active text |
+| Militar oscuro | `#485844` | Selection (white text on it: 7:1 contrast) |
 | Ocre | `#D4A940` | Warnings only |
 
 **Verde**: the original all-green look: peat, moss and frailejón greens with an ochre accent, green folders.
