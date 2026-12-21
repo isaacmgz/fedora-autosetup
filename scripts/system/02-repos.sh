@@ -63,8 +63,10 @@ fi
 log_step "Configuring kubectl repository (pkgs.k8s.io)"
 
 KUBECTL_REPO="/etc/yum.repos.d/kubernetes.repo"
-# We pin to the latest stable major/minor. Update this for future versions.
-KUBECTL_CHANNEL="v1.32"
+# We pin to the latest stable major/minor. Update this for future versions:
+#   curl -fsSL https://dl.k8s.io/release/stable.txt   (v1.38.0 on 2026-12-20)
+# Each minor gets about 14 months of patches; v1.32 went out of support in 2026.
+KUBECTL_CHANNEL="v1.38"
 
 if [[ ! -f "${KUBECTL_REPO}" ]]; then
   if ! "${DRY_RUN}"; then
@@ -79,6 +81,15 @@ EOF
     log_success "kubectl repo configured (channel: ${KUBECTL_CHANNEL})"
   else
     log_dry "Would configure kubectl repo at ${KUBECTL_REPO}"
+  fi
+elif ! grep -q "/stable:/${KUBECTL_CHANNEL}/" "${KUBECTL_REPO}"; then
+  # Repo written by an older run on another channel: move it to this one.
+  # kubectl then updates with: sudo dnf upgrade kubectl
+  if ! "${DRY_RUN}"; then
+    sudo sed -i -E "s#/stable:/v[0-9]+\.[0-9]+/#/stable:/${KUBECTL_CHANNEL}/#g; s#^name=Kubernetes .*#name=Kubernetes ${KUBECTL_CHANNEL}#" "${KUBECTL_REPO}"
+    log_success "kubectl repo moved to channel ${KUBECTL_CHANNEL} (then: sudo ${DNF_CMD} upgrade kubectl)"
+  else
+    log_dry "Would move ${KUBECTL_REPO} to channel ${KUBECTL_CHANNEL}"
   fi
 else
   log_skip "kubectl repo (already configured)"
@@ -102,20 +113,35 @@ log_info "Helm: no external repo needed — available in Fedora 44 official repo
 # -----------------------------------------------------------------------------
 log_step "Configuring GitHub CLI repository"
 
+# Signing key: the official keyring, as in GitHub's own gh-cli.repo
+# (https://cli.github.com/packages/rpm/gh-cli.repo). The single key used before,
+# 23F3D4EA75716059, expired on 2026-09-05; packages since then are signed with
+# 5612B36462313325, and the keyring carries both.
 GH_REPO="/etc/yum.repos.d/gh-cli.repo"
+GH_KEY="https://cli.github.com/packages/githubcli-archive-keyring.asc"
 if [[ ! -f "${GH_REPO}" ]]; then
   if ! "${DRY_RUN}"; then
-    sudo tee "${GH_REPO}" > /dev/null <<'EOF'
+    sudo tee "${GH_REPO}" > /dev/null <<EOF
 [gh-cli]
 name=packages for the GitHub CLI
 baseurl=https://cli.github.com/packages/rpm
 enabled=1
 gpgcheck=1
-gpgkey=https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x23F3D4EA75716059
+gpgkey=${GH_KEY}
 EOF
     log_success "GitHub CLI repo configured"
   else
     log_dry "Would configure GitHub CLI repo at ${GH_REPO}"
+  fi
+elif ! grep -qF "gpgkey=${GH_KEY}" "${GH_REPO}"; then
+  # Repo written by an older run with the expired key: gh then fails to install
+  # with "Verificación de firma incorrecta" / "signature verification failed".
+  if ! "${DRY_RUN}"; then
+    sudo sed -i "s#^gpgkey=.*#gpgkey=${GH_KEY}#" "${GH_REPO}"
+    sudo rpm --import "${GH_KEY}" 2>/dev/null || true
+    log_success "GitHub CLI repo switched to the current signing keyring"
+  else
+    log_dry "Would point ${GH_REPO} at ${GH_KEY}"
   fi
 else
   log_skip "GitHub CLI repo (already configured)"

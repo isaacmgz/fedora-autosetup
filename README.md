@@ -214,7 +214,7 @@ chmod +x install.sh scripts/**/*.sh
 | `--dry-run` | Print all actions without executing. Safe to run anytime. |
 | `--yes` / `-y` | Auto-confirm all prompts. |
 | `--skip-reboot` | Skip the reboot prompt after system update. |
-| `--only <module>` | Run only the specified module (`system`, `repos`, `devtools`, `stability`, `performance`, `tuning`, `containers`, `virt`, `apps`, `shell`, `neovim`, `theme`, `work`, `vpn`). |
+| `--only <module>` | Run only the specified module (`system`, `repos`, `devtools`, `stability`, `performance`, `tuning`, `containers`, `virt`, `apps`, `shell`, `neovim`, `theme`, `input`, `work`, `vpn`). |
 | `--vpn-backup FILE` | Restore VPN profiles from a `tools/vpn-profiles.sh` backup (used by the `vpn` module). |
 
 ---
@@ -256,6 +256,9 @@ Zsh + Zinit + Starship, JetBrains Mono Nerd Font, complete `.zshrc` with aliases
 
 ### `theme` — Páramo look
 Breeze + the Páramo color scheme, Papirus-Dark with green folders, Bibata cursor, Inter + JetBrains Mono, Konsole profile, Kitty (Páramo colors, optionally the default terminal), wallpaper, Starship palette and optional RAM/CPU panel widgets. See [section 17](#17-páramo-look-and-a-lighter-desktop).
+
+### `input` — Mouse and touchpad
+Turns the touchpad off while an external mouse is plugged in (back on when it's unplugged), through KWin's input devices — the same switch as System Settings → Touchpad, saved in `~/.config/kcminputrc`. Needs a Plasma session, no sudo.
 
 ### `neovim` — Neovim
 Neovim config with lazy.nvim: LSP (Mason), Telescope, Treesitter, Catppuccin, completion.
@@ -613,7 +616,23 @@ It writes `~/suspend-report-DATE.txt` (sleep/lid/power events, KDE power setting
 
 ### The look
 
-Dark and calm, taken from the high Andean páramo: peat, moss and frailejón greens with an ochre accent.
+Dark and calm, taken from the high Andean páramo. Two variants, chosen with `PARAMO_VARIANT`:
+
+**Grafito (default)**: neutral graphite surfaces, close to Breeze Dark, with a pale military green (low saturation, no olive) only where your attention is (focus, selection, active tab, cursor). Ochre is kept for warnings. Grey Papirus folders. Wallpaper: `paramo-osos.webp`, spectacled bears among frailejones under a snowy peak (2720×1530); `paramo-grafito.svg` is the flat graphite fallback.
+
+| Name | Hex | Used for |
+|------|-----|----------|
+| Carbón | `#16181A` | Views, terminal background |
+| Grafito | `#202326` | Windows, headers, title bars |
+| Pizarra | `#2A2E32` | Buttons, alternate rows, inactive tabs |
+| Borde | `#3A3F44` | Inactive borders |
+| Niebla | `#E3E5E8` | Text |
+| Militar | `#8A9A82` | Focus, links, active tab, cursor |
+| Militar claro | `#A4B29C` | Hover, active text |
+| Militar oscuro | `#485844` | Selection (white text on it: 7:1 contrast) |
+| Ocre | `#D4A940` | Warnings only |
+
+**Verde**: the original all-green look: peat, moss and frailejón greens with an ochre accent, green folders.
 
 | Name | Hex | Used for |
 |------|-----|----------|
@@ -624,18 +643,24 @@ Dark and calm, taken from the high Andean páramo: peat, moss and frailejón gre
 | Niebla | `#E4E6DA` | Text |
 | Ocre | `#D4A940` | Hover, highlights, git branch |
 
+Both color schemes are installed, so you can also switch in System Settings → Colors & Themes. The Starship prompt keeps the Páramo palette in both.
+
 It is built on Plasma's own Breeze theme plus a color scheme file, without Kvantum or store themes, so Plasma upgrades don't break it and it adds no RAM.
 
 ```bash
-./install.sh --only theme                                         # apply
+./install.sh --only theme                                         # apply (Grafito)
+PARAMO_VARIANT=verde ./install.sh --only theme                    # the all-green variant
 PARAMO_WALLPAPER=~/Pictures/paramo.jpg ./install.sh --only theme  # with your own photo
 ```
 
 ### Kitty
 
-The `theme` module installs Kitty from Fedora's repos with `~/.config/kitty/paramo.conf`. A new `kitty.conf` is written only if you don't have one; otherwise one `include paramo.conf` line is added (with a backup). Konsole stays installed.
+The `theme` module installs Kitty from Fedora's repos with `~/.config/kitty/paramo.conf` (the chosen variant's colors: `paramo-grafito.conf` or `paramo.conf` from `configs/kitty/`). A new `kitty.conf` is written only if you don't have one; otherwise one `include paramo.conf` line is added (with a backup). Konsole stays installed.
 
-- Splits: **F5** opens one below, **F6** to the right, **F7** toggles full size.
+- **Alt+←/→/↑/↓** moves the focus to the split on that side.
+- Splits: **Ctrl+Shift+←/→/↑/↓** opens one on that side, **Ctrl+Shift+M** toggles full size, **Ctrl+Shift+W** closes only the current split (no Fn key needed on laptops; F5–F7 stay free for htop, mc…). Tabs move with Ctrl+Tab / Ctrl+Shift+Tab.
+- **Ctrl+C / Ctrl+V** copy and paste. Ctrl+C still interrupts when nothing is selected. In Neovim, visual-block mode is Ctrl+Q.
+- Ctrl+Alt+T opens Kitty once it is the default terminal (from the next login).
 - `kitten ssh lab-server`: SSH that brings your terminal setup along.
 - `kitten icat image.png`: images in the terminal. `kitten diff a b`: side-by-side diffs.
 
@@ -696,10 +721,22 @@ Run it from a Plasma session (not a TTY), so the `theme` module can apply the lo
 | 9 | `apps` | Brave, Dropbox (asks about login start), Spotify, **Notion (official Flatpak, unchanged)** |
 | 10–11 | `shell`, `neovim` | Zsh, Starship, Nerd Font |
 | 12 | `theme` | After `shell`: needs the Nerd Font and recolors Starship |
+| 12b | `input` | Touchpad off while a mouse is plugged in (needs the Plasma session) |
 | 13 | `work` | Work toolchain |
 | 14 | `vpn` | Last: restores your VPN backup |
 
 Every module asks before it changes anything, so you can say no and run it later with `./install.sh --only <module>`.
+
+After the system module, run the rest one module at a time (`./install.sh --only repos`, `--only devtools`, …) and check each one before the next. Reboot (or log out and back in) at the end: zram grows to the RAM size, the `kvm`/`libvirt` groups apply, and Ctrl+Alt+T opens Kitty.
+
+### Fixed after the 2026-12-20 fresh install (Fedora 45, Plasma 6.8)
+
+| Symptom | Cause | Fix in the repo |
+|---|---|---|
+| `devtools` stops at `gh`: *signature verification failed* | GitHub CLI's old key `23F3D4EA75716059` expired on 2026-09-05; new packages are signed with `5612B36462313325` | `repos` uses GitHub's official keyring and repairs an old `gh-cli.repo` |
+| `kubectl` installs v1.32 (out of support) | Channel pinned in `repos` | Channel `v1.38`; an old `kubernetes.repo` is moved to it, then `sudo dnf upgrade kubectl` |
+| Bibata cursor "not found" | Plasma lists cursors from `~/.icons` and `/usr/share/icons`, not `~/.local/share/icons` | `theme` links Bibata into `~/.icons` |
+| Ctrl+Alt+T still opens Konsole | The shortcut belongs to Konsole's `.desktop`, not to the default-terminal setting | `theme` moves the shortcut to Kitty (from next login) |
 
 ### What's worth it, and what isn't
 

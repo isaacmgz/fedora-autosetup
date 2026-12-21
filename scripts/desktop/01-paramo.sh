@@ -4,17 +4,22 @@
 # =============================================================================
 #
 # DESIGN:
-#   Dark and calm: turba, musgo and frailejón greens with an ochre accent.
-#   Built on Plasma's own Breeze theme plus a custom color scheme — no Kvantum,
-#   no store themes — so it survives Plasma upgrades and costs no extra RAM.
+#   Dark and calm, built on Plasma's own Breeze theme plus a custom color
+#   scheme — no Kvantum, no store themes — so it survives Plasma upgrades and
+#   costs no extra RAM. Two variants (PARAMO_VARIANT):
 #
-#   Palette: turba #161A15 · musgo #232A21 · olivo #4B5A2E
-#            frailejón #A3B18A · niebla #E4E6DA · ocre #D4A940
+#   grafito (default) — neutral graphite surfaces, sage green only as accent
+#     carbón #16181A · grafito #202326 · pizarra #2A2E32 · niebla #E3E5E8
+#     salvia #8FAF7A · brote #A9C795 · musgo #526E46 (selection) · grey folders
+#     wallpaper: paramo-osos.webp (spectacled bears in the páramo)
+#   verde — the original all-green look
+#     turba #161A15 · musgo #232A21 · olivo #4B5A2E · frailejón #A3B18A
+#     niebla #E4E6DA · ocre #D4A940 · green folders
 #
 # WHAT IT DOES (each step asks first):
 #   1. Packages: Papirus icons, Inter font, librsvg2-tools (wallpaper render)
 #   2. Bibata Modern Classic cursor (upstream release, per user)
-#   3. Papirus folders in green (papirus-folders script, pinned version)
+#   3. Papirus folder color: grey (grafito) or green (verde)
 #   4. Installs the color scheme, Konsole scheme/profile and wallpaper
 #   5. Applies everything to the running Plasma session
 #   6. Starship prompt colors → Páramo palette
@@ -27,6 +32,7 @@
 #   /usr/libexec/plasma-changeicons breeze-dark
 #   Remove the `palette = "paramo"` line from ~/.config/starship.toml
 #
+# Variant:       PARAMO_VARIANT=verde ./install.sh --only theme   (default: grafito)
 # Own wallpaper: PARAMO_WALLPAPER=~/Imágenes/paramo.jpg ./install.sh --only theme
 # =============================================================================
 set -euo pipefail
@@ -35,8 +41,6 @@ IFS=$'\n\t'
 source "${LIB_DIR}/helpers.sh"
 source "${LIB_DIR}/pkg.sh"
 
-log_section "Desktop theme: Páramo"
-
 REAL_USER="${SUDO_USER:-${USER}}"
 REAL_HOME="$(real_home)"
 THEME_SRC="${CONFIGS_DIR:-${SCRIPT_DIR}/configs}"
@@ -44,12 +48,36 @@ THEME_SRC="${CONFIGS_DIR:-${SCRIPT_DIR}/configs}"
 BIBATA_VERSION="2.0.7"
 BIBATA_NAME="Bibata-Modern-Classic"
 PAPIRUS_FOLDERS_VERSION="1.14.0"
-PAPIRUS_FOLDER_COLOR="green"
+
+# Variant: which color files to use. Both color schemes are installed either
+# way, so you can also switch later in System Settings → Colors.
+PARAMO_VARIANT="${PARAMO_VARIANT:-grafito}"
+case "${PARAMO_VARIANT}" in
+  grafito)
+    LOOK_NAME="Páramo Grafito"
+    COLOR_SCHEME="ParamoGrafito"      # configs/kde/<name>.colors, konsole/<name>.colorscheme
+    KITTY_THEME="paramo-grafito.conf" # configs/kitty/
+    WALL_NAME="paramo-grafito"        # configs/wallpapers/<name>.svg
+    WALL_IMAGE="paramo-osos.webp"     # configs/wallpapers/: used instead of the SVG
+    PAPIRUS_FOLDER_COLOR="grey"
+    ;;
+  verde)
+    LOOK_NAME="Páramo"
+    COLOR_SCHEME="Paramo"
+    KITTY_THEME="paramo.conf"
+    WALL_NAME="paramo"
+    WALL_IMAGE=""
+    PAPIRUS_FOLDER_COLOR="green"
+    ;;
+  *) die "PARAMO_VARIANT must be 'grafito' or 'verde' (got '${PARAMO_VARIANT}')" ;;
+esac
 
 ICON_DIR="${REAL_HOME}/.local/share/icons"
 COLOR_DIR="${REAL_HOME}/.local/share/color-schemes"
 KONSOLE_DIR="${REAL_HOME}/.local/share/konsole"
 WALL_DIR="${REAL_HOME}/.local/share/wallpapers/Paramo"
+
+log_section "Desktop theme: ${LOOK_NAME} (PARAMO_VARIANT=${PARAMO_VARIANT})"
 
 # Plasma CLI tools only work inside a running Plasma session.
 in_plasma_session() {
@@ -88,8 +116,19 @@ else
   rm -rf "${tmp}"
 fi
 
+# Plasma's cursor tools (plasma-apply-cursortheme, System Settings → Cursors)
+# list cursor themes from ~/.icons and /usr/share/icons, not from
+# ~/.local/share/icons, so without this link Bibata is "not found" (seen on
+# Plasma 6.8, Fedora 45). Undo: rm ~/.icons/Bibata-Modern-Classic
+CURSOR_LINK="${REAL_HOME}/.icons/${BIBATA_NAME}"
+if [[ -d "${ICON_DIR}/${BIBATA_NAME}" && ! -e "${CURSOR_LINK}" ]] && ! "${DRY_RUN}"; then
+  mkdir -p "${REAL_HOME}/.icons"
+  ln -s "${ICON_DIR}/${BIBATA_NAME}" "${CURSOR_LINK}"
+  log_success "${BIBATA_NAME} linked into ~/.icons so Plasma can find it"
+fi
+
 # =============================================================================
-# 3. Green Papirus folders (changes symlinks inside /usr/share/icons/Papirus*)
+# 3. Papirus folder color (changes symlinks inside /usr/share/icons/Papirus*)
 # =============================================================================
 log_step "Papirus folders in ${PAPIRUS_FOLDER_COLOR}"
 PF_BIN="${REAL_HOME}/.local/bin/papirus-folders"
@@ -113,22 +152,34 @@ fi
 # =============================================================================
 # 4. Install theme files into the user's home
 # =============================================================================
-log_step "Installing Páramo color scheme, Konsole profile and wallpaper"
+log_step "Installing Páramo color schemes, Konsole profile and wallpapers"
 if "${DRY_RUN}"; then
   log_dry "Would copy ${THEME_SRC}/{kde,konsole,wallpapers} into ~/.local/share"
 else
   mkdir -p "${COLOR_DIR}" "${KONSOLE_DIR}" "${WALL_DIR}"
-  install -m 644 "${THEME_SRC}/kde/Paramo.colors" "${COLOR_DIR}/Paramo.colors"
-  install -m 644 "${THEME_SRC}/konsole/Paramo.colorscheme" "${KONSOLE_DIR}/Paramo.colorscheme"
+  # Both variants, so either can be picked later in System Settings
+  for scheme in Paramo ParamoGrafito; do
+    install -m 644 "${THEME_SRC}/kde/${scheme}.colors" "${COLOR_DIR}/${scheme}.colors"
+    install -m 644 "${THEME_SRC}/konsole/${scheme}.colorscheme" "${KONSOLE_DIR}/${scheme}.colorscheme"
+  done
   install -m 644 "${THEME_SRC}/konsole/Paramo.profile" "${KONSOLE_DIR}/Paramo.profile"
+  sed -i "s/^ColorScheme=.*/ColorScheme=${COLOR_SCHEME}/" "${KONSOLE_DIR}/Paramo.profile"
   install -m 644 "${THEME_SRC}/wallpapers/paramo.svg" "${WALL_DIR}/paramo.svg"
+  install -m 644 "${THEME_SRC}/wallpapers/paramo-grafito.svg" "${WALL_DIR}/paramo-grafito.svg"
+  if [[ -n "${WALL_IMAGE}" && -f "${THEME_SRC}/wallpapers/${WALL_IMAGE}" ]]; then
+    install -m 644 "${THEME_SRC}/wallpapers/${WALL_IMAGE}" "${WALL_DIR}/${WALL_IMAGE}"
+  fi
 
+  # Priority: PARAMO_WALLPAPER, then the variant's photo, then its SVG (rendered to PNG)
   WALLPAPER="${PARAMO_WALLPAPER:-}"
+  if [[ -z "${WALLPAPER}" && -n "${WALL_IMAGE}" && -f "${WALL_DIR}/${WALL_IMAGE}" ]]; then
+    WALLPAPER="${WALL_DIR}/${WALL_IMAGE}"
+  fi
   if [[ -z "${WALLPAPER}" ]]; then
-    WALLPAPER="${WALL_DIR}/paramo.svg"
+    WALLPAPER="${WALL_DIR}/${WALL_NAME}.svg"
     if has_cmd rsvg-convert; then
-      rsvg-convert -w 2560 -h 1440 "${WALL_DIR}/paramo.svg" -o "${WALL_DIR}/paramo.png" \
-        && WALLPAPER="${WALL_DIR}/paramo.png"
+      rsvg-convert -w 2560 -h 1440 "${WALL_DIR}/${WALL_NAME}.svg" -o "${WALL_DIR}/${WALL_NAME}.png" \
+        && WALLPAPER="${WALL_DIR}/${WALL_NAME}.png"
     fi
   fi
   log_success "Theme files installed"
@@ -142,10 +193,10 @@ if "${DRY_RUN}"; then
 elif ! in_plasma_session; then
   log_warn "No running Plasma session — files are installed, apply later from a Plasma login:"
   echo "    ./install.sh --only theme"
-elif confirm "Apply the Páramo look to this Plasma session now?" --default-yes; then
-  log_step "Applying Páramo"
+elif confirm "Apply the ${LOOK_NAME} look to this Plasma session now?" --default-yes; then
+  log_step "Applying ${LOOK_NAME}"
   plasma-apply-desktoptheme breeze-dark || true
-  plasma-apply-colorscheme Paramo || log_warn "Could not apply color scheme"
+  plasma-apply-colorscheme "${COLOR_SCHEME}" || log_warn "Could not apply color scheme"
 
   if [[ -x /usr/libexec/plasma-changeicons ]]; then
     /usr/libexec/plasma-changeicons Papirus-Dark || true
@@ -173,7 +224,7 @@ elif confirm "Apply the Páramo look to this Plasma session now?" --default-yes;
   kwc --file konsolerc --group "Desktop Entry" --key DefaultProfile Paramo.profile
 
   plasma-apply-wallpaperimage "${WALLPAPER}" || log_warn "Could not set wallpaper (${WALLPAPER})"
-  log_success "Páramo applied — log out and back in if any app keeps the old colors"
+  log_success "${LOOK_NAME} applied — log out and back in if any app keeps the old colors"
 else
   log_skip "Applying the look (declined)"
 fi
@@ -219,10 +270,11 @@ dnf_install kitty
 
 KITTY_DIR="${REAL_HOME}/.config/kitty"
 if "${DRY_RUN}"; then
-  log_dry "Would install ${THEME_SRC}/kitty/{kitty.conf,paramo.conf} into ${KITTY_DIR}"
+  log_dry "Would install ${THEME_SRC}/kitty/kitty.conf and ${KITTY_THEME} (as paramo.conf) into ${KITTY_DIR}"
 else
   mkdir -p "${KITTY_DIR}"
-  install -m 644 "${THEME_SRC}/kitty/paramo.conf" "${KITTY_DIR}/paramo.conf"
+  # kitty.conf includes paramo.conf; it holds the chosen variant's colors
+  install -m 644 "${THEME_SRC}/kitty/${KITTY_THEME}" "${KITTY_DIR}/paramo.conf"
   if [[ ! -f "${KITTY_DIR}/kitty.conf" ]]; then
     install -m 644 "${THEME_SRC}/kitty/kitty.conf" "${KITTY_DIR}/kitty.conf"
     log_success "Kitty config written (${KITTY_DIR}/kitty.conf)"
@@ -237,7 +289,12 @@ else
   if in_plasma_session && confirm "Make Kitty the default terminal in KDE (Ctrl+Alt+T, Dolphin 'Open Terminal')?" --default-yes; then
     kwc --file kdeglobals --group General --key TerminalApplication kitty
     kwc --file kdeglobals --group General --key TerminalService kitty.desktop
-    log_success "Kitty is the default terminal (undo: System Settings → Default Applications)"
+    # Ctrl+Alt+T is not tied to the default terminal: it is Konsole's own launch
+    # shortcut (X-KDE-Shortcuts in org.kde.konsole.desktop). Move it to Kitty.
+    # Takes effect at next login. Undo: System Settings → Shortcuts.
+    kwc --file kglobalshortcutsrc --group services --group org.kde.konsole.desktop --key _launch none
+    kwc --file kglobalshortcutsrc --group services --group kitty.desktop --key _launch "Ctrl+Alt+T"
+    log_success "Kitty is the default terminal; Ctrl+Alt+T opens it from next login (undo: System Settings → Default Applications / Shortcuts)"
   fi
 fi
 
