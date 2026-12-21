@@ -88,6 +88,17 @@ else
   rm -rf "${tmp}"
 fi
 
+# Plasma's cursor tools (plasma-apply-cursortheme, System Settings → Cursors)
+# list cursor themes from ~/.icons and /usr/share/icons, not from
+# ~/.local/share/icons, so without this link Bibata is "not found" (seen on
+# Plasma 6.8, Fedora 45). Undo: rm ~/.icons/Bibata-Modern-Classic
+CURSOR_LINK="${REAL_HOME}/.icons/${BIBATA_NAME}"
+if [[ -d "${ICON_DIR}/${BIBATA_NAME}" && ! -e "${CURSOR_LINK}" ]] && ! "${DRY_RUN}"; then
+  mkdir -p "${REAL_HOME}/.icons"
+  ln -s "${ICON_DIR}/${BIBATA_NAME}" "${CURSOR_LINK}"
+  log_success "${BIBATA_NAME} linked into ~/.icons so Plasma can find it"
+fi
+
 # =============================================================================
 # 3. Green Papirus folders (changes symlinks inside /usr/share/icons/Papirus*)
 # =============================================================================
@@ -237,7 +248,12 @@ else
   if in_plasma_session && confirm "Make Kitty the default terminal in KDE (Ctrl+Alt+T, Dolphin 'Open Terminal')?" --default-yes; then
     kwc --file kdeglobals --group General --key TerminalApplication kitty
     kwc --file kdeglobals --group General --key TerminalService kitty.desktop
-    log_success "Kitty is the default terminal (undo: System Settings → Default Applications)"
+    # Ctrl+Alt+T is not tied to the default terminal: it is Konsole's own launch
+    # shortcut (X-KDE-Shortcuts in org.kde.konsole.desktop). Move it to Kitty.
+    # Takes effect at next login. Undo: System Settings → Shortcuts.
+    kwc --file kglobalshortcutsrc --group services --group org.kde.konsole.desktop --key _launch none
+    kwc --file kglobalshortcutsrc --group services --group kitty.desktop --key _launch "Ctrl+Alt+T"
+    log_success "Kitty is the default terminal; Ctrl+Alt+T opens it from next login (undo: System Settings → Default Applications / Shortcuts)"
   fi
 fi
 

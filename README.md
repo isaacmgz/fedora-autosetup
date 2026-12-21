@@ -701,6 +701,17 @@ Run it from a Plasma session (not a TTY), so the `theme` module can apply the lo
 
 Every module asks before it changes anything, so you can say no and run it later with `./install.sh --only <module>`.
 
+After the system module, run the rest one module at a time (`./install.sh --only repos`, `--only devtools`, …) and check each one before the next. Reboot (or log out and back in) at the end: zram grows to the RAM size, the `kvm`/`libvirt` groups apply, and Ctrl+Alt+T opens Kitty.
+
+### Fixed after the 2026-12-20 fresh install (Fedora 45, Plasma 6.8)
+
+| Symptom | Cause | Fix in the repo |
+|---|---|---|
+| `devtools` stops at `gh`: *signature verification failed* | GitHub CLI's old key `23F3D4EA75716059` expired on 2026-09-05; new packages are signed with `5612B36462313325` | `repos` uses GitHub's official keyring and repairs an old `gh-cli.repo` |
+| `kubectl` installs v1.32 (out of support) | Channel pinned in `repos` | Channel `v1.38`; an old `kubernetes.repo` is moved to it, then `sudo dnf upgrade kubectl` |
+| Bibata cursor "not found" | Plasma lists cursors from `~/.icons` and `/usr/share/icons`, not `~/.local/share/icons` | `theme` links Bibata into `~/.icons` |
+| Ctrl+Alt+T still opens Konsole | The shortcut belongs to Konsole's `.desktop`, not to the default-terminal setting | `theme` moves the shortcut to Kitty (from next login) |
+
 ### What's worth it, and what isn't
 
 Measured on this laptop (i7-1355U, 15 GiB, Fedora 44, 2026-12-20): memory pressure 0, zram unused, no oomd or kernel OOM kills in 30 days. RAM is not the bottleneck; the wins are small background trims (ABRT ~0.5 GB, Discover notifier ~0.4 GB) and boot (NetworkManager-wait-online 6.6 s).
