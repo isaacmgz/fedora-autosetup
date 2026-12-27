@@ -1,0 +1,54 @@
+{
+    "name": "Pantalla",
+    "current_scene": "Pantalla completa",
+    "current_program_scene": "Pantalla completa",
+    "scene_order": [{"name": "Pantalla completa"}],
+    "DesktopAudioDevice1": {
+        "name": "Audio del escritorio",
+        "id": "pulse_output_capture",
+        "versioned_id": "pulse_output_capture",
+        "settings": {"device_id": "default"},
+        "mixers": 3
+    },
+    "AuxAudioDevice1": {
+        "name": "Micrófono",
+        "id": "pulse_input_capture",
+        "versioned_id": "pulse_input_capture",
+        "settings": {"device_id": "default"},
+        "mixers": 5
+    },
+    "sources": [
+        {
+            "name": "Pantalla",
+            "uuid": "5d0c4c0e-5b0e-4c57-9d1e-0b5f0a5c0001",
+            "id": "pipewire-screen-capture-source",
+            "versioned_id": "pipewire-screen-capture-source",
+            "settings": {"ShowCursor": true}
+        },
+        {
+            "name": "Pantalla completa",
+            "uuid": "5d0c4c0e-5b0e-4c57-9d1e-0b5f0a5c0002",
+            "id": "scene",
+            "versioned_id": "scene",
+            "settings": {
+                "id_counter": 1,
+                "custom_size": false,
+                "items": [
+                    {
+                        "name": "Pantalla",
+                        "source_uuid": "5d0c4c0e-5b0e-4c57-9d1e-0b5f0a5c0001",
+                        "id": 1,
+                        "visible": true,
+                        "locked": true,
+                        "align": 5,
+                        "pos": {"x": 0.0, "y": 0.0},
+                        "scale": {"x": 1.0, "y": 1.0},
+                        "bounds_type": 2,
+                        "bounds_align": 0,
+                        "bounds": {"x": @WIDTH@.0, "y": @HEIGHT@.0}
+                    }
+                ]
+            }
+        }
+    ]
+}

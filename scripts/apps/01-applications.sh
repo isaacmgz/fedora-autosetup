@@ -42,6 +42,12 @@
 #      Lotion's no longer install without overriding that protection.
 #    - Updates: `flatpak --user update` or KDE Discover.
 #
+# 6. OBS STUDIO:
+#    - Flathub's Flatpak is OBS's official Linux build: newer than Fedora's RPM
+#      and bundled with the Intel QuickSync and AAC (libfdk) encoders.
+#    - tools/obs-setup.sh writes a high-quality recording profile, only when
+#      OBS has no configuration yet.
+#
 # =============================================================================
 set -euo pipefail
 IFS=$'\n\t'
@@ -241,7 +247,31 @@ if rpm_installed lotion; then
 fi
 
 # =============================================================================
-# 6. Additional KDE applications
+# 6. OBS Studio — official Flatpak (per user) + recording profile
+# =============================================================================
+log_section "OBS Studio (official Flatpak)"
+
+OBS_APP_ID="com.obsproject.Studio"
+
+if flatpak_user_installed "${OBS_APP_ID}"; then
+  log_skip "OBS Studio (${OBS_APP_ID}) already installed for ${REAL_USER}"
+elif "${DRY_RUN}"; then
+  log_dry "flatpak --user install -y --noninteractive flathub ${OBS_APP_ID}"
+else
+  log_step "Installing OBS Studio from Flathub"
+  flatpak --user install -y --noninteractive flathub "${OBS_APP_ID}"
+fi
+
+if "${DRY_RUN}"; then
+  log_dry "tools/obs-setup.sh (recording profile, skipped if OBS is already configured)"
+else
+  "${LIB_DIR}/../tools/obs-setup.sh" || \
+    log_warn "OBS profile not written — run tools/obs-setup.sh later"
+fi
+log_info "First launch: choose the screen to record when KDE asks."
+
+# =============================================================================
+# 7. Additional KDE applications
 # =============================================================================
 log_step "Installing KDE utility applications"
 

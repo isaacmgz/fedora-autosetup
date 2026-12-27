@@ -100,6 +100,7 @@ All of the following were validated against the Fedora 44 repositories; they are
 |-----|-----------|-----------|
 | Spotify | `com.spotify.Client` | Most reliable, maintained, Wayland-compatible |
 | Notion | `com.notion.app.desktop.notion` | **Official** Notion Flatpak, installed per user from `app.linux-packages.notion.com` |
+| OBS Studio | `com.obsproject.Studio` | **Official** OBS build, installed per user; includes the Intel QuickSync encoders |
 
 ### 🔧 Binary Installs (No RPM Available)
 
@@ -136,7 +137,7 @@ fedora-workstation-setup/
 │   ├── virt/
 │   │   └── 01-kvm.sh             # KVM/QEMU/libvirt, nested virt, polkit rules
 │   ├── apps/
-│   │   └── 01-applications.sh    # Brave, Dropbox, Spotify, JetBrains, Notion
+│   │   └── 01-applications.sh    # Brave, Dropbox, Spotify, JetBrains, Notion, OBS
 │   ├── desktop/
 │   │   └── 01-paramo.sh          # Páramo look: colors, icons, cursor, fonts, Konsole, Starship
 │   ├── network/
@@ -146,6 +147,7 @@ fedora-workstation-setup/
 │       └── 02-neovim.sh          # Neovim config with lazy.nvim, LSP, Telescope
 ├── tools/                        # Run directly, outside install.sh
 │   ├── vpn-profiles.sh           # Back up / restore NetworkManager VPN profiles
+│   ├── obs-setup.sh              # High-quality OBS recording profile (run by `apps`)
 │   └── diagnose-suspend.sh       # Read-only report after an unexpected suspend/freeze
 ├── configs/
 │   ├── kde/Paramo.colors         # Páramo color scheme for Plasma
@@ -249,7 +251,7 @@ Podman stack, rootless config, kubectl, Helm, kind, minikube, k9s, kubectx, ster
 KVM/QEMU/libvirt, nested virtualization, polkit rules, user group config.
 
 ### `apps` — Applications
-Brave (stable; offers to remove Nightly), Dropbox (KDE-compatible, login start optional), Spotify (Flatpak), JetBrains Toolbox (manual), Notion (official Flatpak). Removes Lotion if a previous run installed it.
+Brave (stable; offers to remove Nightly), Dropbox (KDE-compatible, login start optional), Spotify (Flatpak), JetBrains Toolbox (manual), Notion (official Flatpak), OBS Studio (official Flatpak with a high-quality recording profile). Removes Lotion if a previous run installed it.
 
 ### `shell` — Shell Environment
 Zsh + Zinit + Starship, JetBrains Mono Nerd Font, complete `.zshrc` with aliases.
@@ -296,6 +298,15 @@ flatpak --user install -y --noninteractive --from https://app.linux-packages.not
 
 - App ID: `com.notion.app.desktop.notion` · updates with `flatpak --user update` or Discover.
 - Lotion (the unofficial wrapper used before) is removed after confirmation. Its local RPM was unsigned, which Fedora 45 no longer installs by default.
+
+### OBS Studio
+
+OBS's official build is the Flathub Flatpak, installed per user. `tools/obs-setup.sh` then writes a recording profile from `configs/obs/`, only if OBS has no configuration yet (`--force` backs up the current one and replaces it):
+
+- **Video:** the screen's own resolution at 60 fps, HEVC through Intel QuickSync at constant quality (ICQ 18). Preset TU4: on the Iris Xe, TU1 and TU2 cannot keep up with 1080p60 and repeat most frames. Without an Intel HEVC encoder it uses x264 (CRF 16). For better quality lower the ICQ number; files grow.
+- **Audio:** AAC 320 kbps in three tracks: 1 mix, 2 desktop only, 3 microphone only.
+- **File:** hybrid MP4 (still playable if OBS or the laptop dies mid-recording) in `OBS/` inside the Videos folder.
+- **Scene:** "Pantalla completa" with the whole screen. On Wayland, KDE asks which screen to share the first time.
 
 ### JetBrains Toolbox
 
@@ -715,7 +726,7 @@ Run it from a Plasma session (not a TTY), so the `theme` module can apply the lo
 | 5 | `performance` | Background RAM trims (zram size, Baloo, Discover) |
 | 6 | `tuning` | Needs RPM Fusion from `system` for video decoding |
 | 7–8 | `containers`, `virt` | Independent |
-| 9 | `apps` | Brave, Dropbox (asks about login start), Spotify, **Notion (official Flatpak, unchanged)** |
+| 9 | `apps` | Brave, Dropbox (asks about login start), Spotify, **Notion (official Flatpak, unchanged)**, OBS Studio (recording profile included) |
 | 10–11 | `shell`, `neovim` | Zsh, Starship, Nerd Font |
 | 12 | `theme` | After `shell`: needs the Nerd Font and recolors Starship |
 | 13 | `work` | Work toolchain |
