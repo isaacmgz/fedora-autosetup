@@ -15,7 +15,16 @@
         "id": "pulse_input_capture",
         "versioned_id": "pulse_input_capture",
         "settings": {"device_id": "default"},
-        "mixers": 5
+        "mixers": 5,
+        "filters": [
+            {
+                "name": "Supresión de ruido",
+                "id": "noise_suppress_filter",
+                "versioned_id": "noise_suppress_filter_v2",
+                "enabled": true,
+                "settings": {"method": "rnnoise"}
+            }
+        ]
     },
     "sources": [
         {

@@ -304,7 +304,7 @@ flatpak --user install -y --noninteractive --from https://app.linux-packages.not
 OBS's official build is the Flathub Flatpak, installed per user. `tools/obs-setup.sh` then writes a recording profile from `configs/obs/`, only if OBS has no configuration yet (`--force` backs up the current one and replaces it):
 
 - **Video:** the screen's own resolution at 60 fps, HEVC through Intel QuickSync at constant quality (ICQ 18). Preset TU4: on the Iris Xe, TU1 and TU2 cannot keep up with 1080p60 and repeat most frames. Without an Intel HEVC encoder it uses x264 (CRF 16). For better quality lower the ICQ number; files grow.
-- **Audio:** AAC 320 kbps in three tracks: 1 mix, 2 desktop only, 3 microphone only.
+- **Audio:** AAC 320 kbps in three tracks: 1 mix, 2 desktop only, 3 microphone only. The microphone has OBS's RNNoise noise suppression filter.
 - **File:** hybrid MP4 (still playable if OBS or the laptop dies mid-recording) in `OBS/` inside the Videos folder.
 - **Scene:** "Pantalla completa" with the whole screen. On Wayland, KDE asks which screen to share the first time.
 
